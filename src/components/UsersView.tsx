@@ -448,15 +448,23 @@ export default function UsersView({ token, currentUser, madrasahs }: UsersViewPr
               <tbody className="divide-y divide-slate-100 text-xs">
                 {filteredUsers.map((u) => {
                   const isSelf = u.id === currentUser.id;
+                  const isPermanentAdmin = u.username === 'admin';
                   return (
                     <tr key={u.id} className="hover:bg-slate-50/70">
                       <td className="py-3 pr-3">
-                        <div className="font-semibold text-sm text-slate-900">{u.fullName}</div>
+                        <div className="font-semibold text-sm text-slate-900 flex items-center gap-2">
+                          <span>{u.fullName}</span>
+                          {isPermanentAdmin && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800">
+                              Permanen
+                            </span>
+                          )}
+                        </div>
                         <div className="font-mono-num text-slate-500">@{u.username}</div>
                       </td>
                       <td className="py-3 px-3">
                         <select
-                          disabled={isSelf}
+                          disabled={isSelf || isPermanentAdmin}
                           value={u.role}
                           onChange={(e) => {
                             const nextRole = e.target.value as UserRole;
@@ -550,7 +558,7 @@ export default function UsersView({ token, currentUser, madrasahs }: UsersViewPr
                               <UserCheck className="w-3.5 h-3.5" /> Aktifkan
                             </button>
                           )}
-                          {u.status === 'active' && !isSelf && (
+                          {u.status === 'active' && !isSelf && !isPermanentAdmin && (
                             <button
                               type="button"
                               onClick={() => handlePatchUser(u.id, { status: 'suspended' })}
@@ -559,18 +567,24 @@ export default function UsersView({ token, currentUser, madrasahs }: UsersViewPr
                               <UserX className="w-3.5 h-3.5" /> Nonaktifkan
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setResetTarget(u);
-                              setResetPasswordVal('');
-                            }}
-                            className="px-2.5 py-1.5 border border-slate-200 hover:bg-slate-100 text-slate-700 rounded font-medium inline-flex items-center gap-1 cursor-pointer"
-                            title="Reset Password"
-                          >
-                            <KeyRound className="w-3.5 h-3.5" /> Reset PW
-                          </button>
-                          {!isSelf && (
+                          {!isPermanentAdmin ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setResetTarget(u);
+                                setResetPasswordVal('');
+                              }}
+                              className="px-2.5 py-1.5 border border-slate-200 hover:bg-slate-100 text-slate-700 rounded font-medium inline-flex items-center gap-1 cursor-pointer"
+                              title="Reset Password"
+                            >
+                              <KeyRound className="w-3.5 h-3.5" /> Reset PW
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-slate-500 font-medium px-2">
+                              Akun Tetap
+                            </span>
+                          )}
+                          {!isSelf && !isPermanentAdmin && (
                             <button
                               type="button"
                               onClick={() => handleDeleteUser(u)}

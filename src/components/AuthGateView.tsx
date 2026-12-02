@@ -4,9 +4,7 @@ import {
   ArrowLeft,
   Eye,
   EyeOff,
-  KeyRound,
   LogIn,
-  ShieldCheck,
   Trophy,
 } from 'lucide-react';
 import { PORSENI_EVENT_INFO, PORSENI_LOGO_URL } from '../data/juknis.ts';
@@ -14,12 +12,6 @@ import type { UserAccount } from '../types.ts';
 
 interface AuthGateViewProps {
   onAuthenticated: (token: string, user: UserAccount) => void;
-}
-
-interface AuthStatusResponse {
-  needsBootstrap: boolean;
-  hasEnvPasscode: boolean;
-  madrasahs: Array<{ id: string; name: string; nsm?: string }>;
 }
 
 interface PublicStandingItem {
@@ -44,18 +36,11 @@ interface PublicStandingsResponse {
   totalCategories: number;
 }
 
-type GateViewMode = 'login' | 'standings' | 'bootstrap';
+type GateViewMode = 'login' | 'standings';
 
 export default function AuthGateView({ onAuthenticated }: AuthGateViewProps) {
-  const [status, setStatus] = useState<AuthStatusResponse | null>(null);
   const [publicStandings, setPublicStandings] = useState<PublicStandingsResponse | null>(null);
   const [viewMode, setViewMode] = useState<GateViewMode>('login');
-
-  // Bootstrap Admin state
-  const [bootUsername, setBootUsername] = useState('admin');
-  const [bootFullName, setBootFullName] = useState('Administrator Porseni');
-  const [bootPassword, setBootPassword] = useState('');
-  const [bootConfirm, setBootConfirm] = useState('');
 
   // Login state
   const [loginUsername, setLoginUsername] = useState('');
@@ -67,20 +52,12 @@ export default function AuthGateView({ onAuthenticated }: AuthGateViewProps) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      fetch('/api/auth/status').then((r) => (r.ok ? r.json() : null)),
-      fetch('/api/public/standings').then((r) => (r.ok ? r.json() : null)),
-    ])
-      .then(
-        ([authData, standingsData]: [
-          AuthStatusResponse | null,
-          PublicStandingsResponse | null,
-        ]) => {
-          if (!active) return;
-          if (authData) setStatus(authData);
-          if (standingsData) setPublicStandings(standingsData);
-        }
-      )
+    fetch('/api/public/standings')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((standingsData: PublicStandingsResponse | null) => {
+        if (!active) return;
+        if (standingsData) setPublicStandings(standingsData);
+      })
       .catch(() => {
         // Keep login view immediately usable even if background status fetch fails
       });
@@ -88,41 +65,6 @@ export default function AuthGateView({ onAuthenticated }: AuthGateViewProps) {
       active = false;
     };
   }, []);
-
-  async function handleBootstrapAdmin(e: React.FormEvent) {
-    e.preventDefault();
-    setFeedback(null);
-    if (bootPassword.length < 6) {
-      setFeedback({ type: 'err', text: 'Password Admin minimal 6 karakter.' });
-      return;
-    }
-    if (bootPassword !== bootConfirm) {
-      setFeedback({ type: 'err', text: 'Konfirmasi password tidak sama.' });
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const res = await fetch('/api/auth/bootstrap-admin', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: bootUsername,
-          fullName: bootFullName,
-          password: bootPassword,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: data.error || 'Gagal membuat akun Admin.' });
-        return;
-      }
-      onAuthenticated(data.token, data.user);
-    } catch {
-      setFeedback({ type: 'err', text: 'Gagal terhubung ke server.' });
-    } finally {
-      setSubmitting(false);
-    }
-  }
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -188,160 +130,69 @@ export default function AuthGateView({ onAuthenticated }: AuthGateViewProps) {
               </button>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500">
-                    <th className="py-2.5 pr-3">Peringkat</th>
-                    <th className="py-2.5 px-3">Lembaga MI</th>
-                    <th className="py-2.5 px-2 text-right">Emas</th>
-                    <th className="py-2.5 px-2 text-right">Perak</th>
-                    <th className="py-2.5 px-2 text-right">Perunggu</th>
-                    <th className="py-2.5 px-2 text-right">Olahraga</th>
-                    <th className="py-2.5 px-2 text-right">Seni</th>
-                    <th className="py-2.5 pl-3 text-right">Total Poin</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
-                  {(publicStandings?.standings ?? []).map((row) => (
-                    <tr
-                      key={row.madrasahId}
-                      className={
-                        row.rank === 1 && row.totalPoints > 0
-                          ? 'bg-amber-50/40'
-                          : 'hover:bg-slate-50/70'
-                      }
-                    >
-                      <td className="py-2.5 pr-3 font-mono-num font-bold text-slate-800">
-                        #{row.rank}
-                      </td>
-                      <td className="py-2.5 px-3 font-medium text-slate-900">{row.madrasahName}</td>
-                      <td className="py-2.5 px-2 text-right font-mono-num font-bold text-amber-700">
-                        {row.gold}
-                      </td>
-                      <td className="py-2.5 px-2 text-right font-mono-num font-semibold text-slate-600">
-                        {row.silver}
-                      </td>
-                      <td className="py-2.5 px-2 text-right font-mono-num font-semibold text-orange-700">
-                        {row.bronze}
-                      </td>
-                      <td className="py-2.5 px-2 text-right font-mono-num text-slate-600">
-                        {row.sportPoints}
-                      </td>
-                      <td className="py-2.5 px-2 text-right font-mono-num text-slate-600">
-                        {row.artPoints}
-                      </td>
-                      <td className="py-2.5 pl-3 text-right font-mono-num font-bold text-emerald-700">
-                        {row.totalPoints}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        ) : viewMode === 'bootstrap' && status?.needsBootstrap ? (
-          <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 space-y-5 shadow-sm">
-            <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-5 h-5 text-emerald-700" />
-                </div>
-                <div>
-                  <h1 className="text-base font-bold text-slate-900">
-                    Aktivasi Akun Admin Pertama
-                  </h1>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Buat password Administrator utama untuk mengelola Panitia, Lembaga MI, dan
-                    Koordinator Cabang.
-                  </p>
-                </div>
+            {(publicStandings?.standings ?? []).length === 0 ? (
+              <div className="py-10 text-center text-xs sm:text-sm text-slate-500 border border-dashed border-slate-200 rounded-xl">
+                Data kejuaraan umum masih kosong karena belum ada data peserta terdaftar.
               </div>
-            </div>
-
-            {feedback && (
-              <div
-                className={`p-3 rounded-lg border text-xs font-medium flex items-center gap-2 ${
-                  feedback.type === 'ok'
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    : 'bg-red-50 border-red-200 text-red-800'
-                }`}
-              >
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{feedback.text}</span>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500">
+                      <th className="py-2.5 pr-3">Peringkat</th>
+                      <th className="py-2.5 px-3">Lembaga MI</th>
+                      <th className="py-2.5 px-2 text-right">Emas</th>
+                      <th className="py-2.5 px-2 text-right">Perak</th>
+                      <th className="py-2.5 px-2 text-right">Perunggu</th>
+                      <th className="py-2.5 px-2 text-right">Olahraga</th>
+                      <th className="py-2.5 px-2 text-right">Seni</th>
+                      <th className="py-2.5 pl-3 text-right">Total Poin</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-sm">
+                    {(publicStandings?.standings ?? []).map((row) => {
+                      const hasScore =
+                        row.totalPoints > 0 || row.totalMedals > 0 || row.harapan > 0;
+                      return (
+                        <tr
+                          key={row.madrasahId}
+                          className={
+                            row.rank === 1 && row.totalPoints > 0
+                              ? 'bg-amber-50/40'
+                              : 'hover:bg-slate-50/70'
+                          }
+                        >
+                          <td className="py-2.5 pr-3 font-mono-num font-bold text-slate-800">
+                            {hasScore ? `#${row.rank}` : '—'}
+                          </td>
+                          <td className="py-2.5 px-3 font-medium text-slate-900">
+                            {row.madrasahName}
+                          </td>
+                          <td className="py-2.5 px-2 text-right font-mono-num font-bold text-amber-700">
+                            {row.gold}
+                          </td>
+                          <td className="py-2.5 px-2 text-right font-mono-num font-semibold text-slate-600">
+                            {row.silver}
+                          </td>
+                          <td className="py-2.5 px-2 text-right font-mono-num font-semibold text-orange-700">
+                            {row.bronze}
+                          </td>
+                          <td className="py-2.5 px-2 text-right font-mono-num text-slate-600">
+                            {row.sportPoints}
+                          </td>
+                          <td className="py-2.5 px-2 text-right font-mono-num text-slate-600">
+                            {row.artPoints}
+                          </td>
+                          <td className="py-2.5 pl-3 text-right font-mono-num font-bold text-emerald-700">
+                            {row.totalPoints}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
-
-            <form onSubmit={handleBootstrapAdmin} className="space-y-3.5 text-xs">
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Username Admin</label>
-                <input
-                  required
-                  type="text"
-                  value={bootUsername}
-                  onChange={(e) => setBootUsername(e.target.value)}
-                  className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm font-mono-num"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Nama Lengkap Admin
-                </label>
-                <input
-                  required
-                  type="text"
-                  value={bootFullName}
-                  onChange={(e) => setBootFullName(e.target.value)}
-                  className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Password Baru (Min. 6 Karakter)
-                </label>
-                <input
-                  required
-                  type="password"
-                  value={bootPassword}
-                  onChange={(e) => setBootPassword(e.target.value)}
-                  placeholder="Masukkan password Admin"
-                  className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Ulangi Password</label>
-                <input
-                  required
-                  type="password"
-                  value={bootConfirm}
-                  onChange={(e) => setBootConfirm(e.target.value)}
-                  placeholder="Ketik ulang password"
-                  className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full min-h-[44px] py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-400 text-white text-sm font-semibold rounded-lg inline-flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <KeyRound className="w-4 h-4" />
-                {submitting ? 'Menyimpan...' : 'Buat Akun Admin & Masuk'}
-              </button>
-            </form>
-
-            <div className="pt-3 border-t border-slate-100 flex justify-center">
-              <button
-                type="button"
-                onClick={() => {
-                  setViewMode('login');
-                  setFeedback(null);
-                }}
-                className="text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                Kembali ke Menu Login Pengguna
-              </button>
-            </div>
           </section>
         ) : (
           <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 space-y-5 shadow-sm">
@@ -445,20 +296,6 @@ export default function AuthGateView({ onAuthenticated }: AuthGateViewProps) {
                 <Trophy className="w-3.5 h-3.5" />
                 Pantau Medali Online
               </button>
-
-              {status?.needsBootstrap && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setViewMode('bootstrap');
-                    setFeedback(null);
-                  }}
-                  className="text-slate-600 hover:text-slate-900 font-medium inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  Aktivasi Admin Pertama
-                </button>
-              )}
             </div>
           </section>
         )}

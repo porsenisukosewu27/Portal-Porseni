@@ -570,28 +570,41 @@ export default function DocumentsView({
                 </tr>
               </thead>
               <tbody>
-                {standings.map((row) => (
-                  <tr key={row.madrasah.id}>
-                    <td className="border border-slate-900 px-2 py-1 text-center font-mono-num font-bold">
-                      {row.rank}
-                    </td>
-                    <td className="border border-slate-900 px-2 py-1 font-medium">
-                      {row.madrasah.name}
-                    </td>
-                    <td className="border border-slate-900 px-2 py-1 text-center font-mono-num">
-                      {row.gold}
-                    </td>
-                    <td className="border border-slate-900 px-2 py-1 text-center font-mono-num">
-                      {row.silver}
-                    </td>
-                    <td className="border border-slate-900 px-2 py-1 text-center font-mono-num">
-                      {row.bronze}
-                    </td>
-                    <td className="border border-slate-900 px-2 py-1 text-center font-mono-num font-bold">
-                      {row.totalPoints}
+                {standings.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="border border-slate-900 px-3 py-4 text-center italic text-slate-500"
+                    >
+                      Data kejuaraan umum kosong (belum ada data peserta terdaftar).
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  standings.map((row) => (
+                    <tr key={row.madrasah.id}>
+                      <td className="border border-slate-900 px-2 py-1 text-center font-mono-num font-bold">
+                        {row.totalPoints > 0 || row.totalMedals > 0 || row.harapan > 0
+                          ? row.rank
+                          : '—'}
+                      </td>
+                      <td className="border border-slate-900 px-2 py-1 font-medium">
+                        {row.madrasah.name}
+                      </td>
+                      <td className="border border-slate-900 px-2 py-1 text-center font-mono-num">
+                        {row.gold}
+                      </td>
+                      <td className="border border-slate-900 px-2 py-1 text-center font-mono-num">
+                        {row.silver}
+                      </td>
+                      <td className="border border-slate-900 px-2 py-1 text-center font-mono-num">
+                        {row.bronze}
+                      </td>
+                      <td className="border border-slate-900 px-2 py-1 text-center font-mono-num font-bold">
+                        {row.totalPoints}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
 

@@ -602,12 +602,20 @@ export default function JudgingView({
       {/* Auto-Computed Winners Preview */}
       {winners.length > 0 && (
         <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6">
-          <div className="flex items-center gap-2 mb-4">
-            <Award className="w-5 h-5 text-emerald-700" />
-            <h3 className="text-base font-bold text-slate-900">
-              Penetapan Juara Cabang Seni — {branch.name} (
-              {selectedCategory === 'putra' ? 'Putra' : 'Putri'})
-            </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div className="flex items-center gap-2">
+              <Award className="w-5 h-5 text-emerald-700" />
+              <h3 className="text-base font-bold text-slate-900">
+                Penetapan Juara Cabang Seni — {branch.name} (
+                {selectedCategory === 'putra' ? 'Putra' : 'Putri'})
+              </h3>
+            </div>
+            <span className="text-xs text-slate-500">
+              Sumber:{' '}
+              {db.championships?.[`${branch.id}:${selectedCategory}`]
+                ? 'Input Kejuaraan Langsung'
+                : 'Otomatis Nilai 2 Juri'}
+            </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {winners.map((w) => (

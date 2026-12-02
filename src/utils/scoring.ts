@@ -261,6 +261,13 @@ export function computeBranchCategoryWinners(
       { slot: directEntry.juara2, rank: 2 },
       { slot: directEntry.juara3, rank: 3 },
       ...(branch.sharedThirdPlace ? [{ slot: directEntry.juara3b, rank: 3 }] : []),
+      ...(branch.hasHarapan
+        ? [
+            { slot: directEntry.harapan1, rank: 4 },
+            { slot: directEntry.harapan2, rank: 5 },
+            { slot: directEntry.harapan3, rank: 6 },
+          ]
+        : []),
     ];
 
     const directWinners: RankedWinner[] = [];
@@ -593,6 +600,10 @@ export function computeAllResultsAndStandings(
         }
       }
     }
+  }
+
+  if (participants.length === 0) {
+    return { branchResults, standings: [] };
   }
 
   const participantCountByMi = new Map<string, number>();

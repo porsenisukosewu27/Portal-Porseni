@@ -131,6 +131,7 @@ async function hydrateStorageIfNeeded(): Promise<void> {
   if (!kv) {
     if (kvHydrated) return;
     const bootDb = ensureDb();
+    ensurePermanentAdminAccount();
     syncLembagaAccountsFromMadrasahs(bootDb);
     syncBranchAccountsFromBranches();
     kvHydrated = true;
@@ -153,6 +154,7 @@ async function hydrateStorageIfNeeded(): Promise<void> {
         }
         if (!kvHydrated) {
           const bootDb = ensureDb();
+          ensurePermanentAdminAccount();
           syncLembagaAccountsFromMadrasahs(bootDb);
           syncBranchAccountsFromBranches();
           await flushKvWrites();
@@ -268,6 +270,48 @@ function saveUsers(users: StoredUser[]): void {
   ensureDataDir();
   fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf-8');
   queueKvSync(KV_USERS_KEY, users);
+}
+
+const PERMANENT_ADMIN_USERNAME = 'admin';
+const PERMANENT_ADMIN_DEFAULT_PASSWORD = 'admin123';
+
+function ensurePermanentAdminAccount(): void {
+  const users = ensureUsers();
+  const targetPassword = getEnvAdminPasscode() || PERMANENT_ADMIN_DEFAULT_PASSWORD;
+  const idx = users.findIndex((u) => u.username === PERMANENT_ADMIN_USERNAME);
+
+  if (idx === -1) {
+    users.unshift({
+      id: 'usr-admin-permanent',
+      username: PERMANENT_ADMIN_USERNAME,
+      fullName: 'Administrator Porseni',
+      role: 'admin',
+      status: 'active',
+      passwordHash: hashPassword(targetPassword),
+      createdAt: new Date().toISOString(),
+    });
+    saveUsers(users);
+    return;
+  }
+
+  const existing = users[idx];
+  const needsRepair =
+    existing.role !== 'admin' ||
+    existing.status !== 'active' ||
+    existing.id !== 'usr-admin-permanent' ||
+    !verifyPassword(targetPassword, existing.passwordHash);
+
+  if (needsRepair) {
+    users[idx] = {
+      ...existing,
+      id: 'usr-admin-permanent',
+      username: PERMANENT_ADMIN_USERNAME,
+      role: 'admin',
+      status: 'active',
+      passwordHash: hashPassword(targetPassword),
+    };
+    saveUsers(users);
+  }
 }
 
 function syncLembagaAccountsFromMadrasahs(db: PorseniDatabase): number {
@@ -573,6 +617,7 @@ export function createApiApp(): express.Express {
   // Synchronously warm local storage on standalone Node boot
   if (!getKvConfig()) {
     const bootDb = ensureDb();
+    ensurePermanentAdminAccount();
     syncLembagaAccountsFromMadrasahs(bootDb);
     syncBranchAccountsFromBranches();
   }
@@ -598,68 +643,19 @@ export function createApiApp(): express.Express {
   });
 
   app.get('/api/auth/status', (_req, res) => {
-    const users = ensureUsers();
     const db = ensureDb();
-    const hasStoredAdmin = users.some((u) => u.role === 'admin' && u.status === 'active');
     const hasEnvPasscode = getEnvAdminPasscode() !== '';
     res.json({
-      needsBootstrap: !hasStoredAdmin && !hasEnvPasscode,
+      needsBootstrap: false,
       hasEnvPasscode,
       madrasahs: db.madrasahs.map((m) => ({ id: m.id, name: m.name, nsm: m.nsm })),
     });
   });
 
-  app.post('/api/auth/bootstrap-admin', async (req, res) => {
-    const users = ensureUsers();
-    const hasStoredAdmin = users.some((u) => u.role === 'admin' && u.status === 'active');
-    const hasEnvPasscode = getEnvAdminPasscode() !== '';
-    if (hasStoredAdmin || hasEnvPasscode) {
-      res.status(403).json({ error: 'Akun Admin sudah terdaftar.' });
-      return;
-    }
-
-    const { username, fullName, password } = req.body as {
-      username?: string;
-      fullName?: string;
-      password?: string;
-    };
-
-    const cleanUser = (username ?? '').trim().toLowerCase();
-    const cleanName = (fullName ?? '').trim();
-    if (cleanUser.length < 3 || !/^[a-z0-9_.-]+$/.test(cleanUser)) {
-      res.status(400).json({
-        error: 'Username minimal 3 karakter (huruf kecil, angka, titik, atau garis bawah).',
-      });
-      return;
-    }
-    if (!cleanName) {
-      res.status(400).json({ error: 'Nama lengkap Admin wajib diisi.' });
-      return;
-    }
-    if (!password || password.length < 6) {
-      res.status(400).json({ error: 'Password minimal 6 karakter.' });
-      return;
-    }
-
-    const adminUser: StoredUser = {
-      id: `usr-admin-${Date.now()}`,
-      username: cleanUser,
-      fullName: cleanName,
-      role: 'admin',
-      status: 'active',
-      passwordHash: hashPassword(password),
-      createdAt: new Date().toISOString(),
-    };
-
-    saveUsers([...users, adminUser]);
-    await flushKvWrites();
-    const token = signToken({
-      uid: adminUser.id,
-      username: adminUser.username,
-      role: adminUser.role,
-      exp: Date.now() + 12 * 3600 * 1000,
+  app.post('/api/auth/bootstrap-admin', async (_req, res) => {
+    res.status(403).json({
+      error: 'Akun Admin permanen sudah aktif. Silakan langsung masuk menggunakan username admin.',
     });
-    res.status(201).json({ token, user: sanitizeUser(adminUser) });
   });
 
   app.post('/api/auth/register-lembaga', (_req, res) => {
@@ -897,6 +893,20 @@ export function createApiApp(): express.Express {
       return;
     }
     const current = users[idx];
+    if (current.username === PERMANENT_ADMIN_USERNAME) {
+      if ((role && role !== 'admin') || (status && status !== 'active')) {
+        res.status(400).json({
+          error: 'Role dan status aktif akun admin permanen tidak dapat diubah.',
+        });
+        return;
+      }
+      if (newPassword && newPassword.trim() !== '') {
+        res.status(400).json({
+          error: 'Password akun admin permanen sudah dikunci (admin123).',
+        });
+        return;
+      }
+    }
     if (targetId === req.user.id && status && status !== 'active') {
       res.status(400).json({ error: 'Tidak dapat menonaktifkan akun Anda sendiri.' });
       return;
@@ -952,6 +962,11 @@ export function createApiApp(): express.Express {
       return;
     }
     const users = ensureUsers();
+    const targetUser = users.find((u) => u.id === targetId);
+    if (targetUser?.username === PERMANENT_ADMIN_USERNAME) {
+      res.status(400).json({ error: 'Akun admin permanen tidak dapat dihapus.' });
+      return;
+    }
     saveUsers(users.filter((u) => u.id !== targetId));
     await flushKvWrites();
     res.json({ ok: true });
@@ -1248,8 +1263,28 @@ export function createApiApp(): express.Express {
               entry.juara3b && deletedIds.has(entry.juara3b.participantId)
                 ? undefined
                 : entry.juara3b,
+            harapan1:
+              entry.harapan1 && deletedIds.has(entry.harapan1.participantId)
+                ? undefined
+                : entry.harapan1,
+            harapan2:
+              entry.harapan2 && deletedIds.has(entry.harapan2.participantId)
+                ? undefined
+                : entry.harapan2,
+            harapan3:
+              entry.harapan3 && deletedIds.has(entry.harapan3.participantId)
+                ? undefined
+                : entry.harapan3,
           };
-          if (!nextEntry.juara1 && !nextEntry.juara2 && !nextEntry.juara3 && !nextEntry.juara3b) {
+          if (
+            !nextEntry.juara1 &&
+            !nextEntry.juara2 &&
+            !nextEntry.juara3 &&
+            !nextEntry.juara3b &&
+            !nextEntry.harapan1 &&
+            !nextEntry.harapan2 &&
+            !nextEntry.harapan3
+          ) {
             delete db.championships[key];
           } else {
             db.championships[key] = nextEntry;
@@ -1276,8 +1311,42 @@ export function createApiApp(): express.Express {
       res.status(403).json({ error: 'Tidak memiliki izin menghapus peserta ini.' });
       return;
     }
-    db.participants = db.participants.filter((p) => p.id !== req.params.id);
-    delete db.scores[req.params.id];
+    const targetId = req.params.id;
+    db.participants = db.participants.filter((p) => p.id !== targetId);
+    delete db.scores[targetId];
+    db.matches = db.matches.filter(
+      (m) =>
+        m.participantAId !== targetId &&
+        m.participantBId !== targetId &&
+        m.winnerId !== targetId
+    );
+    if (db.championships) {
+      for (const [key, entry] of Object.entries(db.championships)) {
+        const nextEntry: BranchChampionshipEntry = {
+          ...entry,
+          juara1: entry.juara1?.participantId === targetId ? undefined : entry.juara1,
+          juara2: entry.juara2?.participantId === targetId ? undefined : entry.juara2,
+          juara3: entry.juara3?.participantId === targetId ? undefined : entry.juara3,
+          juara3b: entry.juara3b?.participantId === targetId ? undefined : entry.juara3b,
+          harapan1: entry.harapan1?.participantId === targetId ? undefined : entry.harapan1,
+          harapan2: entry.harapan2?.participantId === targetId ? undefined : entry.harapan2,
+          harapan3: entry.harapan3?.participantId === targetId ? undefined : entry.harapan3,
+        };
+        if (
+          !nextEntry.juara1 &&
+          !nextEntry.juara2 &&
+          !nextEntry.juara3 &&
+          !nextEntry.juara3b &&
+          !nextEntry.harapan1 &&
+          !nextEntry.harapan2 &&
+          !nextEntry.harapan3
+        ) {
+          delete db.championships[key];
+        } else {
+          db.championships[key] = nextEntry;
+        }
+      }
+    }
     saveDb(db);
     await flushKvWrites();
     res.json(buildSanitizedDbForUser(db, req.user!));
@@ -1396,9 +1465,9 @@ export function createApiApp(): express.Express {
     }
 
     const branch = getBranchById(branchId);
-    if (!branch || branch.field !== 'olahraga') {
+    if (!branch) {
       res.status(400).json({
-        error: 'Input kejuaraan langsung hanya berlaku untuk cabang olahraga.',
+        error: 'Cabang lomba tidak ditemukan dalam Juknis.',
       });
       return;
     }
@@ -1476,8 +1545,31 @@ export function createApiApp(): express.Express {
       res.status(400).json({ error: s3b.error });
       return;
     }
+    const h1 = branch.hasHarapan ? validateSlot(entry?.harapan1, 'Harapan I', seen) : {};
+    if (h1.error) {
+      res.status(400).json({ error: h1.error });
+      return;
+    }
+    const h2 = branch.hasHarapan ? validateSlot(entry?.harapan2, 'Harapan II', seen) : {};
+    if (h2.error) {
+      res.status(400).json({ error: h2.error });
+      return;
+    }
+    const h3 = branch.hasHarapan ? validateSlot(entry?.harapan3, 'Harapan III', seen) : {};
+    if (h3.error) {
+      res.status(400).json({ error: h3.error });
+      return;
+    }
 
-    if (!s1.slot && !s2.slot && !s3.slot && !s3b.slot) {
+    if (
+      !s1.slot &&
+      !s2.slot &&
+      !s3.slot &&
+      !s3b.slot &&
+      !h1.slot &&
+      !h2.slot &&
+      !h3.slot
+    ) {
       delete db.championships[key];
     } else {
       db.championships[key] = {
@@ -1488,6 +1580,9 @@ export function createApiApp(): express.Express {
         juara2: s2.slot,
         juara3: s3.slot,
         juara3b: s3b.slot,
+        harapan1: h1.slot,
+        harapan2: h2.slot,
+        harapan3: h3.slot,
         updatedAt: new Date().toISOString(),
       };
     }

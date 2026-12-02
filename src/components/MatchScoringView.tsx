@@ -21,6 +21,7 @@ import type {
   BranchChampionshipEntry,
   CategoryGender,
   CriteriaScoreEntry,
+  FieldType,
   MatchRecord,
   PorseniDatabase,
 } from '../types.ts';
@@ -33,6 +34,7 @@ import {
 
 interface MatchScoringViewProps {
   db: PorseniDatabase;
+  allowedField?: 'all' | FieldType;
   allowedBranchId?: string;
   onSaveMatches: (
     branchId: string,
@@ -60,6 +62,12 @@ type ChampionshipDraft = {
   juara3Note: string;
   juara3bId: string;
   juara3bNote: string;
+  harapan1Id: string;
+  harapan1Note: string;
+  harapan2Id: string;
+  harapan2Note: string;
+  harapan3Id: string;
+  harapan3Note: string;
 };
 
 function buildDraftFromEntry(entry?: BranchChampionshipEntry): ChampionshipDraft {
@@ -72,27 +80,48 @@ function buildDraftFromEntry(entry?: BranchChampionshipEntry): ChampionshipDraft
     juara3Note: entry?.juara3?.scoreNote ?? '',
     juara3bId: entry?.juara3b?.participantId ?? '',
     juara3bNote: entry?.juara3b?.scoreNote ?? '',
+    harapan1Id: entry?.harapan1?.participantId ?? '',
+    harapan1Note: entry?.harapan1?.scoreNote ?? '',
+    harapan2Id: entry?.harapan2?.participantId ?? '',
+    harapan2Note: entry?.harapan2?.scoreNote ?? '',
+    harapan3Id: entry?.harapan3?.participantId ?? '',
+    harapan3Note: entry?.harapan3?.scoreNote ?? '',
   };
 }
 
 export default function MatchScoringView({
   db,
+  allowedField = 'all',
   allowedBranchId,
   onSaveMatches,
   onSaveScores,
   onSaveChampionship,
 }: MatchScoringViewProps) {
-  // Input Kejuaraan melayani SELURUH 10 Cabang Olahraga (Cabor)
-  const sportBranches = useMemo(
+  // Input Kejuaraan melayani Cabor (10 Olahraga) & Casen (9 Seni) sesuai hak akses
+  const availableBranches = useMemo(
     () =>
-      COMPETITION_BRANCHES.filter(
-        (b) => b.field === 'olahraga' && (!allowedBranchId || b.id === allowedBranchId)
-      ),
-    [allowedBranchId]
+      COMPETITION_BRANCHES.filter((b) => {
+        if (allowedBranchId) return b.id === allowedBranchId;
+        if (allowedField !== 'all' && b.field !== allowedField) return false;
+        return true;
+      }),
+    [allowedField, allowedBranchId]
+  );
+
+  const [fieldTab, setFieldTab] = useState<'all' | FieldType>(
+    allowedField === 'seni' ? 'seni' : allowedField === 'olahraga' ? 'olahraga' : 'all'
+  );
+
+  const displayedBranches = useMemo(
+    () =>
+      fieldTab === 'all'
+        ? availableBranches
+        : availableBranches.filter((b) => b.field === fieldTab),
+    [availableBranches, fieldTab]
   );
 
   const [selectedBranchId, setSelectedBranchId] = useState<string>(
-    allowedBranchId ?? sportBranches[0]?.id ?? 'lari'
+    allowedBranchId ?? availableBranches[0]?.id ?? 'lari'
   );
   const [selectedCategory, setSelectedCategory] = useState<CategoryGender>('putra');
   const [viewMode, setViewMode] = useState<'championship' | 'detail'>('championship');
@@ -116,17 +145,25 @@ export default function MatchScoringView({
   const [manualCourt, setManualCourt] = useState('Lapangan Utama');
 
   const branch =
-    sportBranches.find((b) => b.id === selectedBranchId) ??
+    displayedBranches.find((b) => b.id === selectedBranchId) ??
+    availableBranches.find((b) => b.id === selectedBranchId) ??
     getBranchById(selectedBranchId) ??
-    sportBranches[0];
+    displayedBranches[0] ??
+    availableBranches[0];
+
+  useEffect(() => {
+    if (allowedField !== 'all') {
+      setFieldTab(allowedField);
+    }
+  }, [allowedField]);
 
   useEffect(() => {
     if (allowedBranchId) {
       setSelectedBranchId(allowedBranchId);
-    } else if (!sportBranches.some((b) => b.id === selectedBranchId)) {
-      setSelectedBranchId(sportBranches[0]?.id ?? 'lari');
+    } else if (displayedBranches.length > 0 && !displayedBranches.some((b) => b.id === selectedBranchId)) {
+      setSelectedBranchId(displayedBranches[0].id);
     }
-  }, [allowedBranchId, sportBranches, selectedBranchId]);
+  }, [allowedBranchId, displayedBranches, selectedBranchId]);
 
   useEffect(() => {
     if (branch && !branch.categories.includes(selectedCategory)) {
@@ -222,11 +259,10 @@ export default function MatchScoringView({
     [winners]
   );
 
-  if (!branch || branch.field !== 'olahraga') {
+  if (!branch) {
     return (
       <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-600">
-        Menu Input Kejuaraan dikhususkan untuk Cabang Olahraga (Cabor). Untuk Cabang Seni,
-        silakan gunakan menu <strong>Penilaian Lomba</strong>.
+        Cabang lomba tidak ditemukan untuk akun Anda.
       </div>
     );
   }
@@ -257,6 +293,9 @@ export default function MatchScoringView({
       draft.juara2Id,
       draft.juara3Id,
       ...(branch.sharedThirdPlace ? [draft.juara3bId] : []),
+      ...(branch.hasHarapan
+        ? [draft.harapan1Id, draft.harapan2Id, draft.harapan3Id]
+        : []),
     ].filter(Boolean);
 
     if (new Set(picked).size !== picked.length) {
@@ -281,6 +320,18 @@ export default function MatchScoringView({
         juara3b:
           branch.sharedThirdPlace && draft.juara3bId
             ? { participantId: draft.juara3bId, scoreNote: draft.juara3bNote.trim() || undefined }
+            : undefined,
+        harapan1:
+          branch.hasHarapan && draft.harapan1Id
+            ? { participantId: draft.harapan1Id, scoreNote: draft.harapan1Note.trim() || undefined }
+            : undefined,
+        harapan2:
+          branch.hasHarapan && draft.harapan2Id
+            ? { participantId: draft.harapan2Id, scoreNote: draft.harapan2Note.trim() || undefined }
+            : undefined,
+        harapan3:
+          branch.hasHarapan && draft.harapan3Id
+            ? { participantId: draft.harapan3Id, scoreNote: draft.harapan3Note.trim() || undefined }
             : undefined,
       },
     });
@@ -744,7 +795,7 @@ export default function MatchScoringView({
       : 'Misal: Skor 2-0 (21-15, 21-14)';
 
   const championshipSlots: Array<{
-    key: 'juara1' | 'juara2' | 'juara3' | 'juara3b';
+    key: 'juara1' | 'juara2' | 'juara3' | 'juara3b' | 'harapan1' | 'harapan2' | 'harapan3';
     idField: keyof ChampionshipDraft;
     noteField: keyof ChampionshipDraft;
     title: string;
@@ -787,6 +838,34 @@ export default function MatchScoringView({
           },
         ]
       : []),
+    ...(branch.hasHarapan
+      ? [
+          {
+            key: 'harapan1' as const,
+            idField: 'harapan1Id' as const,
+            noteField: 'harapan1Note' as const,
+            title: 'Harapan I',
+            medalLabel: 'Piagam Penghargaan',
+            badgeTone: 'bg-emerald-50/70 border-emerald-200 text-emerald-900',
+          },
+          {
+            key: 'harapan2' as const,
+            idField: 'harapan2Id' as const,
+            noteField: 'harapan2Note' as const,
+            title: 'Harapan II',
+            medalLabel: 'Piagam Penghargaan',
+            badgeTone: 'bg-emerald-50/70 border-emerald-200 text-emerald-900',
+          },
+          {
+            key: 'harapan3' as const,
+            idField: 'harapan3Id' as const,
+            noteField: 'harapan3Note' as const,
+            title: 'Harapan III',
+            medalLabel: 'Piagam Penghargaan',
+            badgeTone: 'bg-emerald-50/70 border-emerald-200 text-emerald-900',
+          },
+        ]
+      : []),
   ];
 
   const detailTabLabel = isBracketOrSwiss
@@ -795,7 +874,16 @@ export default function MatchScoringView({
     ? 'Catat Waktu (Stopwatch)'
     : branch.scoringMode === 'distance_desc'
     ? 'Catat Jarak Tolakan / Lompatan'
+    : branch.field === 'seni'
+    ? 'Input Nilai 2 Juri (Cabang Seni)'
     : 'Input Nilai 2 Juri (Pencak Silat)';
+
+  const headingTitle =
+    allowedField === 'olahraga'
+      ? 'Input Kejuaraan — Cabang Olahraga (10 Cabor)'
+      : allowedField === 'seni'
+      ? 'Input Kejuaraan — Cabang Seni (9 Casen)'
+      : 'Input Kejuaraan — Cabor (10) & Casen (9)';
 
   return (
     <div className="space-y-6">
@@ -803,12 +891,10 @@ export default function MatchScoringView({
       <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">
-              Input Kejuaraan — Cabang Olahraga (10 Cabor)
-            </h2>
+            <h2 className="text-lg font-bold text-slate-900">{headingTitle}</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Input penetapan kejuaraan sesuai Juknis (Juara I, II, III / Juara III Bersama) untuk
-              seluruh 10 Cabang Olahraga.
+              Input penetapan kejuaraan masing-masing Cabor (Juara I–III / III Bersama) dan Casen
+              (Juara I–III &amp; Harapan I–III) sesuai Juknis.
             </p>
           </div>
 
@@ -838,15 +924,54 @@ export default function MatchScoringView({
           </div>
         </div>
 
+        {!allowedBranchId && allowedField === 'all' && (
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
+            {(
+              [
+                { id: 'all', label: `Semua (${availableBranches.length})` },
+                {
+                  id: 'olahraga',
+                  label: `Cabor / Olahraga (${
+                    availableBranches.filter((b) => b.field === 'olahraga').length
+                  })`,
+                },
+                {
+                  id: 'seni',
+                  label: `Casen / Seni (${
+                    availableBranches.filter((b) => b.field === 'seni').length
+                  })`,
+                },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setFieldTab(tab.id);
+                  setActiveMatchId(null);
+                }}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                  fieldTab === tab.id
+                    ? 'bg-white text-emerald-800 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
           <div className="md:col-span-8">
             {allowedBranchId ? (
               <div className="px-3.5 py-2.5 border border-slate-200 rounded-lg bg-emerald-50/60 text-sm font-semibold text-emerald-900">
-                Cabang Olahraga Anda: {branch.name}
+                {branch.field === 'olahraga' ? 'Cabang Olahraga Anda' : 'Cabang Seni Anda'}:{' '}
+                {branch.name}
               </div>
             ) : (
               <div className="flex flex-wrap gap-1.5">
-                {sportBranches.map((b) => (
+                {displayedBranches.map((b) => (
                   <button
                     key={b.id}
                     type="button"
@@ -854,13 +979,26 @@ export default function MatchScoringView({
                       setSelectedBranchId(b.id);
                       setActiveMatchId(null);
                     }}
-                    className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
                       branch.id === b.id
                         ? 'bg-emerald-700 border-emerald-700 text-white'
                         : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    {b.shortName}
+                    <span>{b.shortName}</span>
+                    {fieldTab === 'all' && (
+                      <span
+                        className={`text-[10px] px-1.5 py-0.2 rounded ${
+                          branch.id === b.id
+                            ? 'bg-white/20 text-white'
+                            : b.field === 'olahraga'
+                            ? 'bg-sky-50 text-sky-700'
+                            : 'bg-violet-50 text-violet-700'
+                        }`}
+                      >
+                        {b.field === 'olahraga' ? 'Cabor' : 'Casen'}
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
@@ -895,9 +1033,11 @@ export default function MatchScoringView({
           return (
             <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <strong>Ketentuan Juara Juknis:</strong>{' '}
+                <strong>Ketentuan Juara Juknis ({branch.field === 'olahraga' ? 'Cabor' : 'Casen'}):</strong>{' '}
                 {branch.sharedThirdPlace
                   ? 'Juara I, Juara II, dan Juara III Bersama (2 pemenang medali perunggu).'
+                  : branch.hasHarapan
+                  ? 'Juara I, Juara II, Juara III, serta Harapan I, Harapan II, dan Harapan III.'
                   : 'Juara I, Juara II, dan Juara III.'}{' '}
                 <span className="text-slate-600">{branch.rulesSummary}</span>
               </div>
@@ -1854,7 +1994,7 @@ export default function MatchScoringView({
               </table>
             </div>
           ) : (
-            /* Pencak Silat 2 Juri */
+            /* Input Nilai 2 Juri (Pencak Silat & Cabang Seni) */
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[780px]">
                 <thead>
@@ -1877,9 +2017,11 @@ export default function MatchScoringView({
                     >
                       Penilaian Juri II
                     </th>
-                    <th rowSpan={2} className="py-2 px-2 text-center w-28">
-                      Hukuman &amp; Waktu (dtk)
-                    </th>
+                    {branch.id === 'pencak_silat' && (
+                      <th rowSpan={2} className="py-2 px-2 text-center w-28">
+                        Hukuman &amp; Waktu (dtk)
+                      </th>
+                    )}
                     <th rowSpan={2} className="py-2 px-2 text-right w-24">
                       Total Akhir
                     </th>
@@ -1958,38 +2100,40 @@ export default function MatchScoringView({
                             />
                           </td>
                         ))}
-                        <td className="py-2 px-1.5 text-center border-l border-slate-100">
-                          <div className="flex items-center justify-center gap-1">
-                            <input
-                              type="number"
-                              min={0}
-                              title="Pengurangan Nilai Hukuman"
-                              placeholder="Huk"
-                              value={entry.penaltyJury1 ?? ''}
-                              onChange={(e) =>
-                                updateScore(p.id, (prev) => ({
-                                  ...prev,
-                                  penaltyJury1: Number(e.target.value || 0),
-                                }))
-                              }
-                              className="w-12 px-1 py-1 border border-red-200 rounded text-center font-mono-num text-red-700"
-                            />
-                            <input
-                              type="number"
-                              min={0}
-                              title="Waktu Tampil (detik, target 180)"
-                              placeholder="180s"
-                              value={entry.performanceSeconds ?? ''}
-                              onChange={(e) =>
-                                updateScore(p.id, (prev) => ({
-                                  ...prev,
-                                  performanceSeconds: Number(e.target.value || 180),
-                                }))
-                              }
-                              className="w-12 px-1 py-1 border border-slate-300 rounded text-center font-mono-num"
-                            />
-                          </div>
-                        </td>
+                        {branch.id === 'pencak_silat' && (
+                          <td className="py-2 px-1.5 text-center border-l border-slate-100">
+                            <div className="flex items-center justify-center gap-1">
+                              <input
+                                type="number"
+                                min={0}
+                                title="Pengurangan Nilai Hukuman"
+                                placeholder="Huk"
+                                value={entry.penaltyJury1 ?? ''}
+                                onChange={(e) =>
+                                  updateScore(p.id, (prev) => ({
+                                    ...prev,
+                                    penaltyJury1: Number(e.target.value || 0),
+                                  }))
+                                }
+                                className="w-12 px-1 py-1 border border-red-200 rounded text-center font-mono-num text-red-700"
+                              />
+                              <input
+                                type="number"
+                                min={0}
+                                title="Waktu Tampil (detik, target 180)"
+                                placeholder="180s"
+                                value={entry.performanceSeconds ?? ''}
+                                onChange={(e) =>
+                                  updateScore(p.id, (prev) => ({
+                                    ...prev,
+                                    performanceSeconds: Number(e.target.value || 180),
+                                  }))
+                                }
+                                className="w-12 px-1 py-1 border border-slate-300 rounded text-center font-mono-num"
+                              />
+                            </div>
+                          </td>
+                        )}
                         <td className="py-2.5 px-2 text-right font-mono-num font-bold text-slate-900 text-sm">
                           {totals.grandTotal}
                         </td>

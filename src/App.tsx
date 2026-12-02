@@ -585,6 +585,7 @@ export default function App() {
           ) : safeActiveTab === 'matches' ? (
             <MatchScoringView
               db={db}
+              allowedField={allowedField}
               allowedBranchId={currentUser.branchId}
               onSaveMatches={handleSaveMatches}
               onSaveScores={handleSaveScores}

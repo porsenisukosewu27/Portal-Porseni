@@ -242,6 +242,9 @@ export interface BranchChampionshipEntry {
   juara2?: ChampionshipSlot;
   juara3?: ChampionshipSlot;
   juara3b?: ChampionshipSlot;
+  harapan1?: ChampionshipSlot;
+  harapan2?: ChampionshipSlot;
+  harapan3?: ChampionshipSlot;
   updatedAt?: string;
 }
 

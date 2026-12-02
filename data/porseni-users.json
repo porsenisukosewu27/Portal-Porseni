@@ -170,12 +170,12 @@
     "createdAt": "2026-12-02T01:59:49.698Z"
   },
   {
-    "id": "usr-admin-1796176865151",
+    "id": "usr-admin-permanent",
     "username": "admin",
     "fullName": "Administrator Porseni",
     "role": "admin",
     "status": "active",
-    "passwordHash": "a38ab78b26dfe91a782c50c81202804e:e512c7e4b08858baacfe9aa4d7e1b9c343768c2e164b90c972079553810b7a971281397ad89df53bd40bce816afc810bb038669db493f9c8c5a8233856b972fe",
+    "passwordHash": "444b7b492fa6a64a44186a7c1ac48bbe:957a75622d9f52244fd04be75a45f066b909383ad4ef6bd7ff5629b70a6d56f4551dd2763df3706609d10f0bdbb6200e44b7d263ef59d30359e0f282aaa4394b",
     "createdAt": "2026-12-02T02:01:05.228Z"
   },
   {

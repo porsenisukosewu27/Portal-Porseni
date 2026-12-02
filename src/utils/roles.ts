@@ -24,11 +24,11 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
   admin: 'Akses penuh seluruh fitur sistem dan pengelolaan akun pengguna.',
-  panitia: 'Pendaftaran semua MI, verifikasi peserta, penilaian seni, input kejuaraan olahraga, dokumen, dan piagam.',
+  panitia: 'Pendaftaran semua MI, verifikasi peserta, penilaian seni, input kejuaraan Cabor & Casen, dokumen, dan piagam.',
   lembaga: 'Pendaftaran peserta lembaga sendiri, cetak piagam peserta/juara MI, dan pantau medali.',
-  koordinator_seni: 'Penilaian lomba 2 juri khusus cabang seni, penentuan juara seni, dan Berita Acara seni.',
+  koordinator_seni: 'Penilaian lomba 2 juri cabang seni, input kejuaraan Casen, dan Berita Acara seni.',
   koordinator_olahraga: 'Input kejuaraan seluruh cabang olahraga sesuai Juknis dan Berita Acara olahraga.',
-  koordinator_bidang: 'Penilaian lomba cabang seni, input kejuaraan cabang olahraga, dan Berita Acara.',
+  koordinator_bidang: 'Penilaian lomba cabang seni, input kejuaraan Cabor & Casen, dan Berita Acara.',
 };
 
 export function getAllowedTabs(role: UserRole): NavTab[] {
@@ -60,7 +60,7 @@ export function getAllowedTabs(role: UserRole): NavTab[] {
     case 'lembaga':
       return ['dashboard', 'registration', 'standings', 'certificates'];
     case 'koordinator_seni':
-      return ['dashboard', 'recap', 'judging', 'standings', 'documents'];
+      return ['dashboard', 'recap', 'judging', 'matches', 'standings', 'documents'];
     case 'koordinator_olahraga':
       return ['dashboard', 'recap', 'matches', 'standings', 'documents'];
     case 'koordinator_bidang':
@@ -74,7 +74,9 @@ export function getAllowedTabsForUser(user: UserAccount): NavTab[] {
   const branch = getBranchById(user.branchId);
   if (!branch) return baseTabs;
 
-  return ['dashboard', 'recap', branch.field === 'seni' ? 'judging' : 'matches', 'standings', 'documents'];
+  return branch.field === 'seni'
+    ? ['dashboard', 'recap', 'judging', 'matches', 'standings', 'documents']
+    : ['dashboard', 'recap', 'matches', 'standings', 'documents'];
 }
 
 export function getAllowedFieldScope(role: UserRole): 'all' | FieldType {

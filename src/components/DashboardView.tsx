@@ -71,7 +71,7 @@ const QUICK_TILES: QuickTileDef[] = [
     id: 'matches',
     title: 'Input Kejuaraan',
     mobileTitle: 'Input Kejuaraan',
-    desc: 'Input kejuaraan 10 Cabang Olahraga sesuai Juknis.',
+    desc: 'Input kejuaraan masing-masing 10 Cabor & 9 Casen.',
     icon: Swords,
   },
   {
@@ -235,16 +235,27 @@ export default function DashboardView({
             <School className="w-4 h-4 text-emerald-700 shrink-0" />
           </div>
           <div className="mt-2 sm:mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            {isLembaga && ownMadrasahStanding ? (
-              <>
-                <span className="text-2xl sm:text-3xl font-bold font-mono-num text-slate-900">
-                  #{ownMadrasahStanding.rank}
-                </span>
-                <span className="text-[11px] sm:text-xs font-mono-num text-slate-500">
-                  {ownMadrasahStanding.totalPoints} poin ({ownMadrasahStanding.gold}E·
-                  {ownMadrasahStanding.silver}P·{ownMadrasahStanding.bronze}Pr)
-                </span>
-              </>
+            {isLembaga ? (
+              ownMadrasahStanding ? (
+                <>
+                  <span className="text-2xl sm:text-3xl font-bold font-mono-num text-slate-900">
+                    {ownMadrasahStanding.totalPoints > 0 || ownMadrasahStanding.harapan > 0
+                      ? `#${ownMadrasahStanding.rank}`
+                      : '#—'}
+                  </span>
+                  <span className="text-[11px] sm:text-xs font-mono-num text-slate-500">
+                    {ownMadrasahStanding.totalPoints} poin ({ownMadrasahStanding.gold}E·
+                    {ownMadrasahStanding.silver}P·{ownMadrasahStanding.bronze}Pr)
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="text-2xl sm:text-3xl font-bold font-mono-num text-slate-900">
+                    #—
+                  </span>
+                  <span className="text-[11px] sm:text-xs text-slate-500">Belum ada peserta</span>
+                </>
+              )
             ) : (
               <>
                 <span className="text-2xl sm:text-3xl font-bold font-mono-num text-slate-900">
@@ -372,79 +383,93 @@ export default function DashboardView({
             </button>
           </div>
 
-          {/* Mobile Zero-Horizontal-Scroll Standings List */}
-          <div className="sm:hidden divide-y divide-slate-100">
-            {standings.slice(0, 6).map((row) => (
-              <div
-                key={row.madrasah.id}
-                className="py-2.5 flex items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-7 text-xs font-mono-num font-bold text-slate-500 shrink-0">
-                    #{row.rank}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-slate-900 truncate">
-                      {row.madrasah.name}
+          {standings.length === 0 ? (
+            <div className="py-10 text-center text-xs sm:text-sm text-slate-500 border border-dashed border-slate-200 rounded-xl">
+              Data kejuaraan umum masih kosong karena belum ada data peserta terdaftar.
+            </div>
+          ) : (
+            <>
+              {/* Mobile Zero-Horizontal-Scroll Standings List */}
+              <div className="sm:hidden divide-y divide-slate-100">
+                {standings.slice(0, 6).map((row) => {
+                  const hasScore = row.totalPoints > 0 || row.totalMedals > 0 || row.harapan > 0;
+                  return (
+                    <div
+                      key={row.madrasah.id}
+                      className="py-2.5 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-7 text-xs font-mono-num font-bold text-slate-500 shrink-0">
+                          {hasScore ? `#${row.rank}` : '—'}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-slate-900 truncate">
+                            {row.madrasah.name}
+                          </div>
+                          <div className="text-[11px] font-mono-num text-slate-500">
+                            <span className="text-amber-700 font-semibold">{row.gold} Emas</span>
+                            <span aria-hidden="true"> · </span>
+                            <span>{row.silver} Perak</span>
+                            <span aria-hidden="true"> · </span>
+                            <span className="text-orange-700">{row.bronze} Prg</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-sm font-bold font-mono-num text-emerald-700">
+                          {row.totalPoints}
+                        </div>
+                        <div className="text-[10px] text-slate-400">poin</div>
+                      </div>
                     </div>
-                    <div className="text-[11px] font-mono-num text-slate-500">
-                      <span className="text-amber-700 font-semibold">{row.gold} Emas</span>
-                      <span aria-hidden="true"> · </span>
-                      <span>{row.silver} Perak</span>
-                      <span aria-hidden="true"> · </span>
-                      <span className="text-orange-700">{row.bronze} Prg</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className="text-sm font-bold font-mono-num text-emerald-700">
-                    {row.totalPoints}
-                  </div>
-                  <div className="text-[10px] text-slate-400">poin</div>
-                </div>
+                  );
+                })}
               </div>
-            ))}
-          </div>
 
-          {/* Desktop/Tablet 6-Column Table */}
-          <div className="hidden sm:block overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500">
-                  <th className="py-2.5 pr-3">Peringkat</th>
-                  <th className="py-2.5 px-3">Lembaga MI</th>
-                  <th className="py-2.5 px-2 text-right">Emas</th>
-                  <th className="py-2.5 px-2 text-right">Perak</th>
-                  <th className="py-2.5 px-2 text-right">Perunggu</th>
-                  <th className="py-2.5 pl-3 text-right">Total Poin</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {standings.slice(0, 6).map((row) => (
-                  <tr key={row.madrasah.id} className="hover:bg-slate-50/70">
-                    <td className="py-2.5 pr-3 font-mono-num font-semibold text-slate-700">
-                      #{row.rank}
-                    </td>
-                    <td className="py-2.5 px-3 font-medium text-slate-900">
-                      {row.madrasah.name}
-                    </td>
-                    <td className="py-2.5 px-2 text-right font-mono-num text-amber-700 font-semibold">
-                      {row.gold}
-                    </td>
-                    <td className="py-2.5 px-2 text-right font-mono-num text-slate-600 font-semibold">
-                      {row.silver}
-                    </td>
-                    <td className="py-2.5 px-2 text-right font-mono-num text-orange-700 font-semibold">
-                      {row.bronze}
-                    </td>
-                    <td className="py-2.5 pl-3 text-right font-mono-num font-bold text-emerald-700">
-                      {row.totalPoints}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              {/* Desktop/Tablet 6-Column Table */}
+              <div className="hidden sm:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500">
+                      <th className="py-2.5 pr-3">Peringkat</th>
+                      <th className="py-2.5 px-3">Lembaga MI</th>
+                      <th className="py-2.5 px-2 text-right">Emas</th>
+                      <th className="py-2.5 px-2 text-right">Perak</th>
+                      <th className="py-2.5 px-2 text-right">Perunggu</th>
+                      <th className="py-2.5 pl-3 text-right">Total Poin</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-sm">
+                    {standings.slice(0, 6).map((row) => {
+                      const hasScore = row.totalPoints > 0 || row.totalMedals > 0 || row.harapan > 0;
+                      return (
+                        <tr key={row.madrasah.id} className="hover:bg-slate-50/70">
+                          <td className="py-2.5 pr-3 font-mono-num font-semibold text-slate-700">
+                            {hasScore ? `#${row.rank}` : '—'}
+                          </td>
+                          <td className="py-2.5 px-3 font-medium text-slate-900">
+                            {row.madrasah.name}
+                          </td>
+                          <td className="py-2.5 px-2 text-right font-mono-num text-amber-700 font-semibold">
+                            {row.gold}
+                          </td>
+                          <td className="py-2.5 px-2 text-right font-mono-num text-slate-600 font-semibold">
+                            {row.silver}
+                          </td>
+                          <td className="py-2.5 px-2 text-right font-mono-num text-orange-700 font-semibold">
+                            {row.bronze}
+                          </td>
+                          <td className="py-2.5 pl-3 text-right font-mono-num font-bold text-emerald-700">
+                            {row.totalPoints}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="xl:col-span-5 bg-white border border-slate-200 rounded-2xl sm:rounded-xl p-4 sm:p-6">
