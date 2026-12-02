@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award,
   Calendar,
@@ -16,16 +16,18 @@ import {
   X,
 } from 'lucide-react';
 import AuthGateView from './components/AuthGateView.tsx';
-import CertificatesView from './components/CertificatesView.tsx';
-import DashboardView from './components/DashboardView.tsx';
-import DocumentsView from './components/DocumentsView.tsx';
-import JudgingView from './components/JudgingView.tsx';
-import MatchScoringView from './components/MatchScoringView.tsx';
-import RecapView from './components/RecapView.tsx';
-import RegistrationView, { type BatchParticipantEntry } from './components/RegistrationView.tsx';
-import ScheduleSettingsView from './components/ScheduleSettingsView.tsx';
-import StandingsView from './components/StandingsView.tsx';
-import UsersView from './components/UsersView.tsx';
+import type { BatchParticipantEntry } from './components/RegistrationView.tsx';
+
+const CertificatesView = lazy(() => import('./components/CertificatesView.tsx'));
+const DashboardView = lazy(() => import('./components/DashboardView.tsx'));
+const DocumentsView = lazy(() => import('./components/DocumentsView.tsx'));
+const JudgingView = lazy(() => import('./components/JudgingView.tsx'));
+const MatchScoringView = lazy(() => import('./components/MatchScoringView.tsx'));
+const RecapView = lazy(() => import('./components/RecapView.tsx'));
+const RegistrationView = lazy(() => import('./components/RegistrationView.tsx'));
+const ScheduleSettingsView = lazy(() => import('./components/ScheduleSettingsView.tsx'));
+const StandingsView = lazy(() => import('./components/StandingsView.tsx'));
+const UsersView = lazy(() => import('./components/UsersView.tsx'));
 import { JADWAL_PORSENI, PORSENI_LOGO_URL, getBranchById } from './data/juknis.ts';
 import { createInitialSeedDatabase } from './data/seed.ts';
 import type {
@@ -544,93 +546,104 @@ export default function App() {
                 ))}
               </div>
             </div>
-          ) : safeActiveTab === 'dashboard' ? (
-            <DashboardView
-              db={db}
-              currentUser={currentUser}
-              allowedTabs={allowedTabs}
-              standings={standings}
-              branchResults={branchResults}
-              onNavigate={setActiveTab}
-            />
-          ) : safeActiveTab === 'registration' ? (
-            <RegistrationView
-              db={db}
-              currentUser={currentUser}
-              onBatchRegister={handleBatchRegister}
-              onUpdateParticipant={handleUpdateParticipant}
-              onDeleteParticipant={handleDeleteParticipant}
-              onDeleteAllParticipants={handleDeleteAllParticipants}
-              onCreateMadrasah={handleCreateMadrasah}
-              onUpdateMadrasah={handleUpdateMadrasah}
-            />
-          ) : safeActiveTab === 'recap' ? (
-            <RecapView
-              db={db}
-              allowedField={allowedField}
-              allowedBranchId={currentUser.branchId}
-              canViewFullRecaps={currentUser.role === 'admin' || currentUser.role === 'panitia'}
-              canVerifyStatus={canVerifyParticipantStatus(currentUser.role)}
-              onUpdateParticipant={handleUpdateParticipant}
-              onDeleteParticipant={handleDeleteParticipant}
-              onDeleteAllParticipants={handleDeleteAllParticipants}
-              onRandomizeDraw={handleRandomizeDraw}
-            />
-          ) : safeActiveTab === 'judging' ? (
-            <JudgingView
-              db={db}
-              allowedBranchId={currentUser.branchId}
-              onSaveScores={handleSaveScores}
-            />
-          ) : safeActiveTab === 'matches' ? (
-            <MatchScoringView
-              db={db}
-              allowedField={allowedField}
-              allowedBranchId={currentUser.branchId}
-              onSaveMatches={handleSaveMatches}
-              onSaveScores={handleSaveScores}
-              onSaveChampionship={handleSaveChampionship}
-            />
-          ) : safeActiveTab === 'standings' ? (
-            <StandingsView
-              standings={standings}
-              branchResults={branchResults}
-              branchSchedules={db.branchSchedules}
-            />
-          ) : safeActiveTab === 'documents' ? (
-            <DocumentsView
-              db={db}
-              allowedField={allowedField}
-              allowedBranchId={currentUser.branchId}
-              canEditSk={canEditSkDocument(currentUser.role)}
-              onSaveBeritaAcara={handleSaveBeritaAcara}
-              onSaveSk={handleSaveSk}
-              standings={standings}
-              branchResults={branchResults}
-            />
-          ) : safeActiveTab === 'certificates' ? (
-            <CertificatesView
-              db={db}
-              canEditTemplate={canEditCertificateTemplate(currentUser.role)}
-              lockedMadrasahId={
-                currentUser.role === 'lembaga' ? currentUser.madrasahId : undefined
-              }
-              onSaveCertSettings={handleSaveCertSettings}
-              branchResults={branchResults}
-            />
-          ) : safeActiveTab === 'schedule' ? (
-            <ScheduleSettingsView
-              scheduleItems={db.scheduleItems ?? JADWAL_PORSENI}
-              branchSchedules={db.branchSchedules}
-              onSaveSchedule={handleSaveSchedule}
-              onSaveBranchSchedules={handleSaveBranchSchedules}
-            />
           ) : (
-            <UsersView
-              token={authToken}
-              currentUser={currentUser}
-              madrasahs={db.madrasahs}
-            />
+            <Suspense
+              fallback={
+                <div className="space-y-4">
+                  <div className="h-32 bg-white border border-slate-200 rounded-xl animate-pulse" />
+                  <div className="h-64 bg-white border border-slate-200 rounded-xl animate-pulse" />
+                </div>
+              }
+            >
+              {safeActiveTab === 'dashboard' ? (
+                <DashboardView
+                  db={db}
+                  currentUser={currentUser}
+                  allowedTabs={allowedTabs}
+                  standings={standings}
+                  branchResults={branchResults}
+                  onNavigate={setActiveTab}
+                />
+              ) : safeActiveTab === 'registration' ? (
+                <RegistrationView
+                  db={db}
+                  currentUser={currentUser}
+                  onBatchRegister={handleBatchRegister}
+                  onUpdateParticipant={handleUpdateParticipant}
+                  onDeleteParticipant={handleDeleteParticipant}
+                  onDeleteAllParticipants={handleDeleteAllParticipants}
+                  onCreateMadrasah={handleCreateMadrasah}
+                  onUpdateMadrasah={handleUpdateMadrasah}
+                />
+              ) : safeActiveTab === 'recap' ? (
+                <RecapView
+                  db={db}
+                  allowedField={allowedField}
+                  allowedBranchId={currentUser.branchId}
+                  canViewFullRecaps={currentUser.role === 'admin' || currentUser.role === 'panitia'}
+                  canVerifyStatus={canVerifyParticipantStatus(currentUser.role)}
+                  onUpdateParticipant={handleUpdateParticipant}
+                  onDeleteParticipant={handleDeleteParticipant}
+                  onDeleteAllParticipants={handleDeleteAllParticipants}
+                  onRandomizeDraw={handleRandomizeDraw}
+                />
+              ) : safeActiveTab === 'judging' ? (
+                <JudgingView
+                  db={db}
+                  allowedBranchId={currentUser.branchId}
+                  onSaveScores={handleSaveScores}
+                />
+              ) : safeActiveTab === 'matches' ? (
+                <MatchScoringView
+                  db={db}
+                  allowedField={allowedField}
+                  allowedBranchId={currentUser.branchId}
+                  onSaveMatches={handleSaveMatches}
+                  onSaveScores={handleSaveScores}
+                  onSaveChampionship={handleSaveChampionship}
+                />
+              ) : safeActiveTab === 'standings' ? (
+                <StandingsView
+                  standings={standings}
+                  branchResults={branchResults}
+                  branchSchedules={db.branchSchedules}
+                />
+              ) : safeActiveTab === 'documents' ? (
+                <DocumentsView
+                  db={db}
+                  allowedField={allowedField}
+                  allowedBranchId={currentUser.branchId}
+                  canEditSk={canEditSkDocument(currentUser.role)}
+                  onSaveBeritaAcara={handleSaveBeritaAcara}
+                  onSaveSk={handleSaveSk}
+                  standings={standings}
+                  branchResults={branchResults}
+                />
+              ) : safeActiveTab === 'certificates' ? (
+                <CertificatesView
+                  db={db}
+                  canEditTemplate={canEditCertificateTemplate(currentUser.role)}
+                  lockedMadrasahId={
+                    currentUser.role === 'lembaga' ? currentUser.madrasahId : undefined
+                  }
+                  onSaveCertSettings={handleSaveCertSettings}
+                  branchResults={branchResults}
+                />
+              ) : safeActiveTab === 'schedule' ? (
+                <ScheduleSettingsView
+                  scheduleItems={db.scheduleItems ?? JADWAL_PORSENI}
+                  branchSchedules={db.branchSchedules}
+                  onSaveSchedule={handleSaveSchedule}
+                  onSaveBranchSchedules={handleSaveBranchSchedules}
+                />
+              ) : (
+                <UsersView
+                  token={authToken}
+                  currentUser={currentUser}
+                  madrasahs={db.madrasahs}
+                />
+              )}
+            </Suspense>
           )}
         </main>
 
