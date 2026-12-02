@@ -19,11 +19,10 @@ import {
   JADWAL_PORSENI,
   PORSENI_EVENT_INFO,
   PORSENI_LOGO_URL,
-  getBranchById,
   getEffectiveBranchSchedule,
 } from '../data/juknis.ts';
 import type { AllBranchWinnerItem, GeneralStandingRow } from '../utils/scoring.ts';
-import { ROLE_LABELS, type NavTab } from '../utils/roles.ts';
+import type { NavTab } from '../utils/roles.ts';
 import type { FieldType, PorseniDatabase, UserAccount } from '../types.ts';
 
 export type { NavTab };
@@ -135,7 +134,6 @@ export default function DashboardView({
   const sportBranches = COMPETITION_BRANCHES.filter((b) => b.field === 'olahraga');
   const artBranches = COMPETITION_BRANCHES.filter((b) => b.field === 'seni');
   const availableQuickTiles = QUICK_TILES.filter((tile) => allowedTabs.includes(tile.id));
-  const assignedBranch = currentUser.branchId ? getBranchById(currentUser.branchId) : undefined;
   const scheduleItems =
     db.scheduleItems && db.scheduleItems.length > 0 ? db.scheduleItems : JADWAL_PORSENI;
 
@@ -154,19 +152,6 @@ export default function DashboardView({
               />
             </div>
             <div className="min-w-0 space-y-1 sm:space-y-2 max-w-2xl">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-medium text-slate-500">
-                <span>KKMI Kec. Sukosewu</span>
-                <span aria-hidden="true">·</span>
-                <span>{PORSENI_EVENT_INFO.executionWindow}</span>
-                <span className="hidden sm:inline" aria-hidden="true">
-                  ·
-                </span>
-                <span className="hidden sm:inline">Sekretariat MIFU Sukosewu</span>
-                <span aria-hidden="true">·</span>
-                <span className="text-emerald-700 font-semibold">
-                  {assignedBranch ? `Koordinator ${assignedBranch.shortName}` : ROLE_LABELS[currentUser.role]}
-                </span>
-              </div>
               <h1 className="text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-900 leading-snug text-balance">
                 Porseni MI Kecamatan Sukosewu 2027
               </h1>
