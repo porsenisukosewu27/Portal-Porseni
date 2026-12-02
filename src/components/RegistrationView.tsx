@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  Download,
+  FileSpreadsheet,
   Plus,
   Printer,
   School,
   Search,
   Trash2,
+  Upload,
   UserPlus,
 } from 'lucide-react';
 import {
@@ -24,6 +27,11 @@ import type {
   PorseniDatabase,
   UserAccount,
 } from '../types.ts';
+import {
+  downloadCollectiveExcelTemplate,
+  parseCollectiveExcelFile,
+  type ExcelParseSummary,
+} from '../utils/excelRegistration.ts';
 import { validateJuknisEntry } from '../utils/scoring.ts';
 
 export interface BatchParticipantEntry {
@@ -121,6 +129,16 @@ export default function RegistrationView({
   const [confirmDeleteAllMi, setConfirmDeleteAllMi] = useState(false);
   const [deletingAllMi, setDeletingAllMi] = useState(false);
 
+  // Collective Excel Import State
+  const [inputMode, setInputMode] = useState<'manual' | 'excel'>('manual');
+  const [excelFile, setExcelFile] = useState<File | null>(null);
+  const [excelSummary, setExcelSummary] = useState<ExcelParseSummary | null>(null);
+  const [excelParsing, setExcelParsing] = useState(false);
+  const [excelPreviewFilter, setExcelPreviewFilter] = useState<'all' | 'valid' | 'invalid'>('all');
+  const [downloadingTemplate, setDownloadingTemplate] = useState(false);
+  const [importingExcel, setImportingExcel] = useState(false);
+  const excelInputRef = useRef<HTMLInputElement | null>(null);
+
   const activeMiId = lockedMiId ?? selectedMiId;
   const selectedMi = useMemo(
     () => db.madrasahs.find((m) => m.id === activeMiId) ?? db.madrasahs[0],
@@ -198,6 +216,97 @@ export default function RegistrationView({
       );
     });
   }, [miParticipants, listFieldFilter, listSearch]);
+
+  useEffect(() => {
+    if (!excelFile || !selectedMi?.id) return;
+    let active = true;
+    setExcelParsing(true);
+    void parseCollectiveExcelFile(excelFile, db.participants, selectedMi.id).then((summary) => {
+      if (active) {
+        setExcelSummary(summary);
+        setExcelParsing(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [excelFile, selectedMi?.id, db.participants]);
+
+  async function handleDownloadTemplate() {
+    setDownloadingTemplate(true);
+    setFeedback(null);
+    try {
+      await downloadCollectiveExcelTemplate(selectedMi?.name);
+    } catch {
+      setFeedback({ type: 'err', text: 'Gagal membuat file template Excel.' });
+    } finally {
+      setDownloadingTemplate(false);
+    }
+  }
+
+  async function handleExcelFileSelected(file: File | null) {
+    if (!file || !selectedMi?.id) return;
+    setFeedback(null);
+    setExcelFile(file);
+    setExcelPreviewFilter('all');
+    setExcelParsing(true);
+    try {
+      const summary = await parseCollectiveExcelFile(file, db.participants, selectedMi.id);
+      setExcelSummary(summary);
+    } finally {
+      setExcelParsing(false);
+    }
+  }
+
+  function clearExcelSelection() {
+    setExcelFile(null);
+    setExcelSummary(null);
+    setExcelPreviewFilter('all');
+    if (excelInputRef.current) {
+      excelInputRef.current.value = '';
+    }
+  }
+
+  async function handleImportExcelSubmit() {
+    if (!selectedMi || !excelSummary) return;
+    setFeedback(null);
+
+    if (!docsConfirmed) {
+      setFeedback({
+        type: 'err',
+        text: 'Centang pernyataan kelengkapan berkas Juknis (Akte, NISN, dan Surat Aktif Kepala MI) sebelum mengimpor peserta.',
+      });
+      return;
+    }
+
+    const validEntries = excelSummary.rows
+      .filter((r) => r.valid && r.entry)
+      .map((r) => r.entry!);
+
+    if (validEntries.length === 0) {
+      setFeedback({
+        type: 'err',
+        text: 'Tidak ada baris peserta valid yang siap diimpor. Perbaiki data pada file Excel Anda.',
+      });
+      return;
+    }
+
+    setImportingExcel(true);
+    try {
+      const serverErr = await onBatchRegister(selectedMi.id, validEntries);
+      if (serverErr) {
+        setFeedback({ type: 'err', text: serverErr });
+        return;
+      }
+      clearExcelSelection();
+      setFeedback({
+        type: 'ok',
+        text: `${validEntries.length} peserta dari file Excel berhasil didaftarkan ke ${selectedMi.name}.`,
+      });
+    } finally {
+      setImportingExcel(false);
+    }
+  }
 
   function handleFieldChange(field: FieldType) {
     setSelectedField(field);
@@ -890,36 +999,355 @@ export default function RegistrationView({
         </div>
       </section>
 
-      {/* 2. Form Pendaftaran Kolektif Format Simpel */}
+      {/* 2. Form Pendaftaran Kolektif Format Simpel + Import Excel */}
       <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
             <h3 className="text-base font-bold text-slate-900">
               Formulir Pendaftaran Kolektif — {selectedMi?.name}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Pilih cabang lomba dan kategori, lalu isi hingga 3 peserta sekaligus sesuai kuota dan
-              syarat Juknis.
+              Input manual per cabang atau impor sekaligus seluruh 10 Cabor &amp; 9 Casen dalam satu
+              file Excel.
             </p>
           </div>
-          <div className="text-xs font-mono-num text-slate-600">
-            Terdaftar:{' '}
-            <strong className="text-slate-900">
-              {activeSlotStats.currentCount} / {activeSlotStats.maxQuota}
-            </strong>{' '}
-            · Sisa kuota:{' '}
-            <strong
-              className={
-                activeSlotStats.remaining > 0 ? 'text-emerald-700' : 'text-red-600'
-              }
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setInputMode('manual');
+                  setFeedback(null);
+                }}
+                className={`px-3 py-1.5 font-semibold rounded-md whitespace-nowrap cursor-pointer transition-colors ${
+                  inputMode === 'manual'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Input Form Per Cabang
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInputMode('excel');
+                  setFeedback(null);
+                }}
+                className={`px-3 py-1.5 font-semibold rounded-md whitespace-nowrap cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
+                  inputMode === 'excel'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" /> Import Excel (Semua Cabor &amp; Casen)
+              </button>
+            </div>
+            <button
+              type="button"
+              disabled={downloadingTemplate}
+              onClick={() => void handleDownloadTemplate()}
+              className="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {activeSlotStats.remaining}
-            </strong>
+              <Download className="w-3.5 h-3.5 text-emerald-700" />
+              {downloadingTemplate ? 'Menyiapkan...' : 'Unduh Template Excel (.xlsx)'}
+            </button>
           </div>
         </div>
 
-        {/* Simple Branch + Category Toolbar */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pb-4 border-b border-slate-100 items-end">
+        {inputMode === 'excel' ? (
+          <div className="space-y-5">
+            {feedback && (
+              <div
+                className={`p-3 rounded-lg border text-xs font-medium flex items-center gap-2 ${
+                  feedback.type === 'ok'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-red-50 border-red-200 text-red-800'
+                }`}
+              >
+                {feedback.type === 'ok' ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                )}
+                <span>{feedback.text}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+              <div className="lg:col-span-5 space-y-3 text-xs text-slate-600 border border-slate-200 rounded-lg p-4 bg-slate-50/50 flex flex-col justify-between">
+                <div className="space-y-2">
+                  <div className="text-sm font-bold text-slate-900">
+                    Langkah 1 · Unduh Template Satu File
+                  </div>
+                  <p className="leading-relaxed">
+                    Satu file Excel sudah mencakup daftar slot lengkap untuk seluruh{' '}
+                    <strong className="text-slate-800">10 Cabor</strong> dan{' '}
+                    <strong className="text-slate-800">9 Casen</strong> (Putra &amp; Putri,
+                    masing-masing maks. 3 slot) beserta sheet panduan pilihan materi.
+                  </p>
+                  <ul className="space-y-1 text-slate-600 list-disc pl-4">
+                    <li>Cukup isi baris cabang yang diikuti; biarkan baris lain kosong.</li>
+                    <li>
+                      Tanggal lahir format <span className="font-mono-num">YYYY-MM-DD</span> (min.{' '}
+                      <span className="font-mono-num">2014-07-01</span>), Kelas maks.{' '}
+                      <span className="font-mono-num">5</span>.
+                    </li>
+                    <li>
+                      Cabang Seni bermateri bisa diisi angka pilihan{' '}
+                      <span className="font-mono-num">(1, 2, 3...)</span> atau salin teks materi.
+                    </li>
+                  </ul>
+                </div>
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    disabled={downloadingTemplate}
+                    onClick={() => void handleDownloadTemplate()}
+                    className="w-full min-h-[40px] px-4 py-2 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                  >
+                    <Download className="w-4 h-4 text-emerald-700" />
+                    {downloadingTemplate
+                      ? 'Membuat Template...'
+                      : 'Unduh Template Excel (Semua Cabor & Casen)'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="lg:col-span-7 border border-dashed border-slate-300 rounded-lg p-5 flex flex-col items-center justify-center text-center space-y-3 bg-white hover:border-emerald-500 transition-colors">
+                <input
+                  ref={excelInputRef}
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  onChange={(e) => void handleExcelFileSelected(e.target.files?.[0] ?? null)}
+                  className="hidden"
+                  id="collective-excel-upload"
+                />
+                <FileSpreadsheet className="w-8 h-8 text-emerald-700" />
+                <div className="space-y-1">
+                  <div className="text-sm font-bold text-slate-900">
+                    Langkah 2 · Unggah File Excel Terisi (.xlsx / .xls)
+                  </div>
+                  <p className="text-xs text-slate-500 max-w-md">
+                    {excelFile
+                      ? `File terpilih: ${excelFile.name}`
+                      : 'Data akan divalidasi otomatis terhadap syarat Juknis, kuota cabang, dan duplikasi sebelum disimpan.'}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <label
+                    htmlFor="collective-excel-upload"
+                    className="min-h-[40px] px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                  >
+                    <Upload className="w-4 h-4" />
+                    {excelFile ? 'Pilih File Excel Lain' : 'Pilih File Excel'}
+                  </label>
+                  {excelFile && (
+                    <button
+                      type="button"
+                      onClick={clearExcelSelection}
+                      className="min-h-[40px] px-3.5 py-2 border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-medium rounded-lg whitespace-nowrap cursor-pointer"
+                    >
+                      Bersihkan
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {excelParsing && (
+              <div className="py-8 text-center text-xs text-slate-500 border border-slate-200 rounded-lg">
+                Membaca dan memvalidasi data peserta dari file Excel...
+              </div>
+            )}
+
+            {!excelParsing && excelSummary && (
+              <div className="space-y-4">
+                {excelSummary.fatalError ? (
+                  <div className="p-4 rounded-lg border border-red-200 bg-red-50 text-xs text-red-800 flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{excelSummary.fatalError}</span>
+                  </div>
+                ) : excelSummary.totalRows === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-600 border border-dashed border-slate-300 rounded-lg">
+                    Tidak ada baris peserta yang terisi di sheet{' '}
+                    <strong>{excelSummary.sheetName}</strong>. Pastikan kolom{' '}
+                    <strong>Nama_Peserta_atau_Regu</strong> sudah diisi.
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                        <span>
+                          Sheet: <strong className="text-slate-900">{excelSummary.sheetName}</strong>
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          Terbaca:{' '}
+                          <strong className="font-mono-num text-slate-900">
+                            {excelSummary.totalRows} baris
+                          </strong>
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-emerald-700 font-semibold font-mono-num">
+                          Valid: {excelSummary.validCount}
+                        </span>
+                        {excelSummary.invalidCount > 0 && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-red-600 font-semibold font-mono-num">
+                              Perlu Perbaikan: {excelSummary.invalidCount}
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg text-xs">
+                        {(
+                          [
+                            { id: 'all', label: `Semua (${excelSummary.totalRows})` },
+                            { id: 'valid', label: `Valid (${excelSummary.validCount})` },
+                            { id: 'invalid', label: `Bermasalah (${excelSummary.invalidCount})` },
+                          ] as const
+                        ).map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setExcelPreviewFilter(tab.id)}
+                            className={`px-2.5 py-1 font-medium rounded-md whitespace-nowrap cursor-pointer ${
+                              excelPreviewFilter === tab.id
+                                ? 'bg-white text-slate-900 shadow-sm'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto border border-slate-200 rounded-lg max-h-96 overflow-y-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                          <tr>
+                            <th className="py-2.5 px-3 w-16">Baris</th>
+                            <th className="py-2.5 px-3">Cabang &amp; Kategori</th>
+                            <th className="py-2.5 px-3">Nama Peserta / Regu</th>
+                            <th className="py-2.5 px-3">NISN</th>
+                            <th className="py-2.5 px-3">TTL</th>
+                            <th className="py-2.5 px-3 text-center w-12">Kls</th>
+                            <th className="py-2.5 px-3">Materi / Anggota</th>
+                            <th className="py-2.5 px-3">Status Validasi</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {excelSummary.rows
+                            .filter((row) => {
+                              if (excelPreviewFilter === 'valid') return row.valid;
+                              if (excelPreviewFilter === 'invalid') return !row.valid;
+                              return true;
+                            })
+                            .map((row) => (
+                              <tr
+                                key={`${row.excelRowNumber}-${row.rawName}`}
+                                className={row.valid ? 'hover:bg-slate-50/70' : 'bg-red-50/40'}
+                              >
+                                <td className="py-2 px-3 font-mono-num text-slate-500">
+                                  #{row.excelRowNumber}
+                                </td>
+                                <td className="py-2 px-3 text-slate-800 whitespace-nowrap">
+                                  <span className="font-medium">{row.branchName}</span> ·{' '}
+                                  <span>{row.rawCategory}</span>
+                                </td>
+                                <td className="py-2 px-3 font-medium text-slate-900">
+                                  {row.rawName}
+                                </td>
+                                <td className="py-2 px-3 font-mono-num text-slate-600">
+                                  {row.rawNisn}
+                                </td>
+                                <td className="py-2 px-3 font-mono-num text-slate-600 whitespace-nowrap">
+                                  {row.rawBirthPlace}, {row.rawBirthDate}
+                                </td>
+                                <td className="py-2 px-3 text-center font-mono-num text-slate-700">
+                                  {row.rawGrade}
+                                </td>
+                                <td className="py-2 px-3 text-slate-600 max-w-xs truncate">
+                                  {row.entry?.selectedMaterial ??
+                                    (row.entry?.teamMembers?.join(', ') || row.rawExtra || '—')}
+                                </td>
+                                <td className="py-2 px-3">
+                                  {row.valid ? (
+                                    <span className="inline-flex items-center gap-1 text-emerald-700 font-medium whitespace-nowrap">
+                                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Siap Impor
+                                    </span>
+                                  ) : (
+                                    <div className="inline-flex items-start gap-1 text-red-700 font-medium">
+                                      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                                      <span>{row.errors[0]}</span>
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+                      <label className="inline-flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={docsConfirmed}
+                          onChange={(e) => setDocsConfirmed(e.target.checked)}
+                          className="mt-0.5 accent-emerald-700"
+                        />
+                        <span>
+                          Saya menyatakan seluruh peserta pada file Excel merupakan siswa aktif MI
+                          (maks. Kelas 5 TA 2026/2027, lahir ≥ 1 Juli 2014) serta berkas Akte, Cetak
+                          NISN, dan Surat Kepala MI siap diverifikasi panitia.
+                        </span>
+                      </label>
+
+                      <button
+                        type="button"
+                        disabled={importingExcel || excelSummary.validCount === 0}
+                        onClick={() => void handleImportExcelSubmit()}
+                        className="min-h-[42px] px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-400 text-white text-sm font-semibold rounded-lg inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                      >
+                        <Upload className="w-4 h-4" />
+                        {importingExcel
+                          ? 'Mengimpor...'
+                          : excelSummary.invalidCount > 0
+                          ? `Impor ${excelSummary.validCount} Peserta Valid Saja`
+                          : `Impor ${excelSummary.validCount} Peserta ke ${selectedMi?.name}`}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-3 text-xs font-mono-num text-slate-600">
+              <span>Pilih bidang, cabang, dan kategori peserta di bawah ini.</span>
+              <span>
+                Terdaftar:{' '}
+                <strong className="text-slate-900">
+                  {activeSlotStats.currentCount} / {activeSlotStats.maxQuota}
+                </strong>{' '}
+                · Sisa kuota:{' '}
+                <strong
+                  className={
+                    activeSlotStats.remaining > 0 ? 'text-emerald-700' : 'text-red-600'
+                  }
+                >
+                  {activeSlotStats.remaining}
+                </strong>
+              </span>
+            </div>
+
+            {/* Simple Branch + Category Toolbar */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pb-4 border-b border-slate-100 items-end">
           <div className="md:col-span-3">
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">Bidang</label>
             <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-lg">
@@ -1319,6 +1747,8 @@ export default function RegistrationView({
               </button>
             </div>
           </div>
+        )}
+          </>
         )}
       </section>
 
