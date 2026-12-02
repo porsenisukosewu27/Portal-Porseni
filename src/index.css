@@ -17,6 +17,10 @@
   .font-serif-cert {
     font-family: 'Cormorant Garamond', Georgia, serif;
   }
+
+  .font-condensed-card {
+    font-family: 'Oswald', 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
 }
 
 .tabular-nums {

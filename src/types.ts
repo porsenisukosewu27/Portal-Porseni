@@ -196,6 +196,31 @@ export interface CertificateSettings {
   juara: CertificateTemplateConfig;
 }
 
+export type ParticipantCardDesignStyle = 'porseni_2027' | 'custom_image';
+
+export interface ParticipantCardSettings {
+  designStyle: ParticipantCardDesignStyle;
+  putraColor: string;
+  putriColor: string;
+  customPutraBgDataUrl?: string;
+  customPutriBgDataUrl?: string;
+  headerSubtitle: string;
+  mainTitle: string;
+  yearBadgeText: string;
+  dateRangeText: string;
+  watermarkLine1: string;
+  watermarkLine2: string;
+  watermarkLine3: string;
+  showLogo: boolean;
+  logoDataUrl: string;
+  showWatermark: boolean;
+  showPhotoBox: boolean;
+  showNisnGrade: boolean;
+  showMaterialOrTeam: boolean;
+  showBibNumber: boolean;
+  cardFooterNote: string;
+}
+
 export type UserRole =
   | 'admin'
   | 'panitia'
@@ -257,6 +282,7 @@ export interface PorseniDatabase {
   beritaAcara: Record<string, BeritaAcaraMeta>;
   skConfig: SKConfig;
   certSettings?: CertificateSettings;
+  cardSettings?: ParticipantCardSettings;
   scheduleItems?: ScheduleStageItem[];
   branchSchedules?: Record<string, BranchScheduleConfig>;
 }

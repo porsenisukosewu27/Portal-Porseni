@@ -7,6 +7,7 @@ import {
   COMPETITION_BRANCHES,
   DEFAULT_BRANCH_ACCOUNT_PASSWORD,
   DEFAULT_CERTIFICATE_SETTINGS,
+  DEFAULT_PARTICIPANT_CARD_SETTINGS,
   JADWAL_PORSENI,
   PORSENI_EVENT_INFO,
   getBranchAccountUsername,
@@ -24,6 +25,7 @@ import type {
   Madrasah,
   MatchRecord,
   Participant,
+  ParticipantCardSettings,
   PorseniDatabase,
   SKConfig,
   ScheduleStageItem,
@@ -238,6 +240,14 @@ function ensureDb(): PorseniDatabase {
     }
     if (!parsed.certSettings) {
       parsed.certSettings = DEFAULT_CERTIFICATE_SETTINGS;
+    }
+    if (!parsed.cardSettings) {
+      parsed.cardSettings = DEFAULT_PARTICIPANT_CARD_SETTINGS;
+    } else {
+      parsed.cardSettings = {
+        ...DEFAULT_PARTICIPANT_CARD_SETTINGS,
+        ...parsed.cardSettings,
+      };
     }
     if (!parsed.championships || typeof parsed.championships !== 'object') {
       parsed.championships = {};
@@ -1639,6 +1649,120 @@ export function createApiApp(): express.Express {
     const certSettings = req.body as CertificateSettings;
     const db = ensureDb();
     db.certSettings = certSettings;
+    saveDb(db);
+    await flushKvWrites();
+    res.json(buildSanitizedDbForUser(db, req.user!));
+  });
+
+  app.put('/api/participant-cards/settings', requireAuth, async (req: AuthenticatedRequest, res) => {
+    if (req.user?.role !== 'admin') {
+      res.status(403).json({ error: 'Hanya Admin yang dapat mengatur template kartu peserta.' });
+      return;
+    }
+    const body = req.body as Partial<ParticipantCardSettings>;
+    if (!body || typeof body !== 'object') {
+      res.status(400).json({ error: 'Pengaturan kartu peserta tidak valid.' });
+      return;
+    }
+    const db = ensureDb();
+    db.cardSettings = {
+      ...DEFAULT_PARTICIPANT_CARD_SETTINGS,
+      ...(db.cardSettings ?? {}),
+      ...body,
+    };
+    saveDb(db);
+    await flushKvWrites();
+    res.json(buildSanitizedDbForUser(db, req.user!));
+  });
+
+  app.put('/api/participants/draw-numbers', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const { branchId, category, assignments } = req.body as {
+      branchId?: string;
+      category?: CategoryGender;
+      assignments?: Array<{
+        participantId: string;
+        drawNumber: number | null;
+        bibNumber?: string;
+      }>;
+    };
+
+    if (!branchId || !canScoreBranch(req.user!, branchId)) {
+      res.status(403).json({
+        error: 'Hanya Koordinator Cabor/Casen terkait, Panitia, atau Admin yang dapat menginput nomor peserta TM.',
+      });
+      return;
+    }
+
+    const branch = getBranchById(branchId);
+    if (!branch) {
+      res.status(400).json({ error: 'Cabang lomba tidak ditemukan dalam Juknis.' });
+      return;
+    }
+    if (!category || !branch.categories.includes(category)) {
+      res.status(400).json({ error: 'Kategori Putra/Putri tidak valid untuk cabang ini.' });
+      return;
+    }
+    if (!Array.isArray(assignments) || assignments.length === 0) {
+      res.status(400).json({ error: 'Daftar nomor peserta TM tidak boleh kosong.' });
+      return;
+    }
+
+    const db = ensureDb();
+    const usedNumbers = new Map<number, string>();
+    const updates = new Map<string, { drawNumber: number | undefined; bibNumber?: string }>();
+
+    for (const item of assignments) {
+      const pid = typeof item?.participantId === 'string' ? item.participantId.trim() : '';
+      const participant = db.participants.find(
+        (p) =>
+          p.id === pid &&
+          p.branchId === branchId &&
+          p.category === category &&
+          p.status !== 'diskualifikasi'
+      );
+      if (!participant) {
+        res.status(400).json({ error: 'Peserta tidak ditemukan pada cabang/kategori ini.' });
+        return;
+      }
+
+      let nextDraw: number | undefined;
+      if (item.drawNumber !== null && item.drawNumber !== undefined) {
+        const parsed = Number(item.drawNumber);
+        if (!Number.isInteger(parsed) || parsed < 1 || parsed > 9999) {
+          res.status(400).json({
+            error: `Nomor undian TM untuk ${participant.fullName} harus berupa angka bulat 1–9999.`,
+          });
+          return;
+        }
+        const conflictName = usedNumbers.get(parsed);
+        if (conflictName) {
+          res.status(400).json({
+            error: `Nomor undian TM ${String(parsed).padStart(2, '0')} ganda antara ${conflictName} dan ${participant.fullName}.`,
+          });
+          return;
+        }
+        usedNumbers.set(parsed, participant.fullName);
+        nextDraw = parsed;
+      }
+
+      const cleanBib =
+        typeof item.bibNumber === 'string' && item.bibNumber.trim() !== ''
+          ? item.bibNumber.trim().slice(0, 24)
+          : undefined;
+
+      updates.set(pid, { drawNumber: nextDraw, bibNumber: cleanBib });
+    }
+
+    db.participants = db.participants.map((p) => {
+      const u = updates.get(p.id);
+      if (!u) return p;
+      return {
+        ...p,
+        drawNumber: u.drawNumber,
+        bibNumber: u.bibNumber ?? p.bibNumber,
+      };
+    });
+
     saveDb(db);
     await flushKvWrites();
     res.json(buildSanitizedDbForUser(db, req.user!));

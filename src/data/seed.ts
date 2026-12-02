@@ -1,4 +1,9 @@
-import { DEFAULT_CERTIFICATE_SETTINGS, DEFAULT_SK_CONFIG, JADWAL_PORSENI } from './juknis.ts';
+import {
+  DEFAULT_CERTIFICATE_SETTINGS,
+  DEFAULT_PARTICIPANT_CARD_SETTINGS,
+  DEFAULT_SK_CONFIG,
+  JADWAL_PORSENI,
+} from './juknis.ts';
 import type {
   CriteriaScoreEntry,
   Madrasah,
@@ -981,6 +986,7 @@ export function createInitialSeedDatabase(): PorseniDatabase {
     },
     skConfig: DEFAULT_SK_CONFIG,
     certSettings: DEFAULT_CERTIFICATE_SETTINGS,
+    cardSettings: DEFAULT_PARTICIPANT_CARD_SETTINGS,
     scheduleItems: JADWAL_PORSENI.map((item) => ({ ...item })),
   };
 }

@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   FileText,
+  IdCard,
   Medal,
   School,
   Swords,
@@ -58,6 +59,13 @@ const QUICK_TILES: QuickTileDef[] = [
     mobileTitle: 'Rekap Peserta',
     desc: 'Pantau rekap Cabor, Casen & Lembaga MI.',
     icon: ClipboardList,
+  },
+  {
+    id: 'cards',
+    title: 'Kartu Peserta',
+    mobileTitle: 'Kartu Peserta',
+    desc: 'Setting kartu (Admin), input no. undian TM (Koordinator) & cetak (Lembaga).',
+    icon: IdCard,
   },
   {
     id: 'judging',

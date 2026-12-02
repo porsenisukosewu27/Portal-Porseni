@@ -2,6 +2,7 @@ import type {
   BranchScheduleConfig,
   CertificateSettings,
   CompetitionBranch,
+  ParticipantCardSettings,
   SKConfig,
   ScheduleStageItem,
 } from '../types.ts';
@@ -9,6 +10,8 @@ import type {
 export const PORSENI_LOGO_URL = '/assets/aistudio/PORSENI_MI__4__8607435d.png';
 export const UPLOADED_PIAGAM_JUARA_REF = '/assets/aistudio/Piagam_Juara_fix2_e9686ae3.jpg';
 export const UPLOADED_PIAGAM_PESERTA_REF = '/assets/aistudio/Piagam_Peserta_204d1003.jpg';
+export const UPLOADED_KARTU_PUTRA_REF = '/assets/aistudio/Putra_eb371f6c.jpeg';
+export const UPLOADED_KARTU_PUTRI_REF = '/assets/aistudio/Putri_77923199.jpeg';
 
 export const PORSENI_EVENT_INFO = {
   title: 'PORSENI MI KECAMATAN SUKOSEWU TAHUN 2027',
@@ -106,6 +109,27 @@ export const DEFAULT_CERTIFICATE_SETTINGS: CertificateSettings = {
     stampOpacity: 88,
     accentColor: '#114b3c',
   },
+};
+
+export const DEFAULT_PARTICIPANT_CARD_SETTINGS: ParticipantCardSettings = {
+  designStyle: 'porseni_2027',
+  putraColor: '#14452f',
+  putriColor: '#8e1116',
+  headerSubtitle: 'PORSENI MI',
+  mainTitle: 'SUKOSEWU',
+  yearBadgeText: 'TAHUN 2027',
+  dateRangeText: '26 - 30 JANUARI 2027',
+  watermarkLine1: 'PORSENI MI',
+  watermarkLine2: 'KECAMATAN SUKOSEWU',
+  watermarkLine3: 'TAHUN 2027',
+  showLogo: true,
+  logoDataUrl: PORSENI_LOGO_URL,
+  showWatermark: true,
+  showPhotoBox: false,
+  showNisnGrade: false,
+  showMaterialOrTeam: false,
+  showBibNumber: false,
+  cardFooterNote: '',
 };
 
 export const JADWAL_PORSENI: ScheduleStageItem[] = [

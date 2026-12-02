@@ -5,6 +5,7 @@ export type NavTab =
   | 'dashboard'
   | 'registration'
   | 'recap'
+  | 'cards'
   | 'judging'
   | 'matches'
   | 'standings'
@@ -23,12 +24,12 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
-  admin: 'Akses penuh seluruh fitur sistem dan pengelolaan akun pengguna.',
-  panitia: 'Pendaftaran semua MI, verifikasi peserta, penilaian seni, input kejuaraan Cabor & Casen, dokumen, dan piagam.',
-  lembaga: 'Pendaftaran peserta lembaga sendiri, cetak piagam peserta/juara MI, dan pantau medali.',
-  koordinator_seni: 'Penilaian lomba 2 juri cabang seni, input kejuaraan Casen, dan Berita Acara seni.',
-  koordinator_olahraga: 'Input kejuaraan seluruh cabang olahraga sesuai Juknis dan Berita Acara olahraga.',
-  koordinator_bidang: 'Penilaian lomba cabang seni, input kejuaraan Cabor & Casen, dan Berita Acara.',
+  admin: 'Akses penuh seluruh fitur sistem, setting kartu peserta, dan pengelolaan akun pengguna.',
+  panitia: 'Pendaftaran semua MI, verifikasi peserta, penilaian seni, input kejuaraan Cabor & Casen, dokumen, kartu, dan piagam.',
+  lembaga: 'Pendaftaran peserta lembaga sendiri, cetak kartu peserta & piagam MI, dan pantau medali.',
+  koordinator_seni: 'Input nomor undian TM peserta, penilaian lomba 2 juri cabang seni, input kejuaraan Casen, dan Berita Acara seni.',
+  koordinator_olahraga: 'Input nomor undian TM peserta, input kejuaraan seluruh cabang olahraga sesuai Juknis, dan Berita Acara olahraga.',
+  koordinator_bidang: 'Input nomor undian TM peserta, penilaian lomba cabang seni, input kejuaraan Cabor & Casen, dan Berita Acara.',
 };
 
 export function getAllowedTabs(role: UserRole): NavTab[] {
@@ -38,6 +39,7 @@ export function getAllowedTabs(role: UserRole): NavTab[] {
         'dashboard',
         'registration',
         'recap',
+        'cards',
         'judging',
         'matches',
         'standings',
@@ -51,6 +53,7 @@ export function getAllowedTabs(role: UserRole): NavTab[] {
         'dashboard',
         'registration',
         'recap',
+        'cards',
         'judging',
         'matches',
         'standings',
@@ -58,13 +61,13 @@ export function getAllowedTabs(role: UserRole): NavTab[] {
         'certificates',
       ];
     case 'lembaga':
-      return ['dashboard', 'registration', 'standings', 'certificates'];
+      return ['dashboard', 'registration', 'cards', 'standings', 'certificates'];
     case 'koordinator_seni':
-      return ['dashboard', 'recap', 'judging', 'matches', 'standings', 'documents'];
+      return ['dashboard', 'recap', 'cards', 'judging', 'matches', 'standings', 'documents'];
     case 'koordinator_olahraga':
-      return ['dashboard', 'recap', 'matches', 'standings', 'documents'];
+      return ['dashboard', 'recap', 'cards', 'matches', 'standings', 'documents'];
     case 'koordinator_bidang':
-      return ['dashboard', 'recap', 'judging', 'matches', 'standings', 'documents'];
+      return ['dashboard', 'recap', 'cards', 'judging', 'matches', 'standings', 'documents'];
   }
 }
 
@@ -75,8 +78,8 @@ export function getAllowedTabsForUser(user: UserAccount): NavTab[] {
   if (!branch) return baseTabs;
 
   return branch.field === 'seni'
-    ? ['dashboard', 'recap', 'judging', 'matches', 'standings', 'documents']
-    : ['dashboard', 'recap', 'matches', 'standings', 'documents'];
+    ? ['dashboard', 'recap', 'cards', 'judging', 'matches', 'standings', 'documents']
+    : ['dashboard', 'recap', 'cards', 'matches', 'standings', 'documents'];
 }
 
 export function getAllowedFieldScope(role: UserRole): 'all' | FieldType {
@@ -91,6 +94,20 @@ export function canVerifyParticipantStatus(role: UserRole): boolean {
 
 export function canEditCertificateTemplate(role: UserRole): boolean {
   return role === 'admin' || role === 'panitia';
+}
+
+export function canEditParticipantCardTemplate(role: UserRole): boolean {
+  return role === 'admin';
+}
+
+export function canInputParticipantDrawNumbers(role: UserRole): boolean {
+  return (
+    role === 'admin' ||
+    role === 'panitia' ||
+    role === 'koordinator_seni' ||
+    role === 'koordinator_olahraga' ||
+    role === 'koordinator_bidang'
+  );
 }
 
 export function canEditSkDocument(role: UserRole): boolean {

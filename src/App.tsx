@@ -4,6 +4,7 @@ import {
   Calendar,
   ClipboardList,
   FileCheck,
+  IdCard,
   LayoutDashboard,
   LogOut,
   Medal,
@@ -23,6 +24,7 @@ const DashboardView = lazy(() => import('./components/DashboardView.tsx'));
 const DocumentsView = lazy(() => import('./components/DocumentsView.tsx'));
 const JudgingView = lazy(() => import('./components/JudgingView.tsx'));
 const MatchScoringView = lazy(() => import('./components/MatchScoringView.tsx'));
+const ParticipantCardsView = lazy(() => import('./components/ParticipantCardsView.tsx'));
 const RecapView = lazy(() => import('./components/RecapView.tsx'));
 const RegistrationView = lazy(() => import('./components/RegistrationView.tsx'));
 const ScheduleSettingsView = lazy(() => import('./components/ScheduleSettingsView.tsx'));
@@ -40,6 +42,7 @@ import type {
   Madrasah,
   MatchRecord,
   Participant,
+  ParticipantCardSettings,
   PorseniDatabase,
   SKConfig,
   ScheduleStageItem,
@@ -71,6 +74,7 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Beranda', mobileLabel: 'Beranda', icon: LayoutDashboard },
   { id: 'registration', label: 'Pendaftaran Kolektif', mobileLabel: 'Daftar', icon: UserPlus },
   { id: 'recap', label: 'Rekap Peserta', mobileLabel: 'Rekap', icon: ClipboardList },
+  { id: 'cards', label: 'Kartu Peserta', mobileLabel: 'Kartu', icon: IdCard },
   { id: 'judging', label: 'Penilaian Lomba', mobileLabel: 'Nilai', icon: Medal },
   { id: 'matches', label: 'Input Kejuaraan', mobileLabel: 'Kejuaraan', icon: Swords },
   { id: 'standings', label: 'Juara Umum', mobileLabel: 'Medali', icon: Trophy },
@@ -268,6 +272,24 @@ export default function App() {
     await apiRequest('/api/certificates/settings', 'PUT', certSettings);
   }
 
+  async function handleSaveCardSettings(cardSettings: ParticipantCardSettings): Promise<string | null> {
+    const res = await apiRequest('/api/participant-cards/settings', 'PUT', cardSettings);
+    return res.ok ? null : res.error ?? 'Gagal menyimpan pengaturan kartu peserta.';
+  }
+
+  async function handleSaveDrawNumbers(
+    branchId: string,
+    category: CategoryGender,
+    assignments: Array<{ participantId: string; drawNumber: number | null; bibNumber?: string }>
+  ): Promise<string | null> {
+    const res = await apiRequest('/api/participants/draw-numbers', 'PUT', {
+      branchId,
+      category,
+      assignments,
+    });
+    return res.ok ? null : res.error ?? 'Gagal menyimpan nomor peserta TM.';
+  }
+
   async function handleSaveSchedule(scheduleItems: ScheduleStageItem[]): Promise<string | null> {
     const res = await apiRequest('/api/schedule', 'PUT', { scheduleItems });
     return res.ok ? null : res.error ?? 'Gagal menyimpan jadwal.';
@@ -327,7 +349,16 @@ export default function App() {
     visibleNavItems.find((item) => item.id === safeActiveTab) ?? visibleNavItems[0];
 
   // Pick up to 4 priority destinations for the mobile bottom bar (+ Menu drawer button when needed)
-  const mobilePriorityIds: NavTab[] = ['dashboard', 'registration', 'recap', 'judging', 'matches', 'standings', 'certificates'];
+  const mobilePriorityIds: NavTab[] = [
+    'dashboard',
+    'registration',
+    'cards',
+    'recap',
+    'judging',
+    'matches',
+    'standings',
+    'certificates',
+  ];
   const mobileBarItems = visibleNavItems
     .filter((item) => mobilePriorityIds.includes(item.id))
     .slice(0, visibleNavItems.length > 4 ? 4 : visibleNavItems.length);
@@ -585,6 +616,14 @@ export default function App() {
                   onUpdateParticipant={handleUpdateParticipant}
                   onDeleteParticipant={handleDeleteParticipant}
                   onDeleteAllParticipants={handleDeleteAllParticipants}
+                  onRandomizeDraw={handleRandomizeDraw}
+                />
+              ) : safeActiveTab === 'cards' ? (
+                <ParticipantCardsView
+                  db={db}
+                  currentUser={currentUser}
+                  onSaveCardSettings={handleSaveCardSettings}
+                  onSaveDrawNumbers={handleSaveDrawNumbers}
                   onRandomizeDraw={handleRandomizeDraw}
                 />
               ) : safeActiveTab === 'judging' ? (
