@@ -171,9 +171,21 @@ async function hydrateStorageIfNeeded(): Promise<void> {
 const RUNTIME_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 
 function getSessionSecret(): string {
-  return process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim() !== ''
-    ? process.env.SESSION_SECRET.trim()
-    : RUNTIME_SESSION_SECRET;
+  const explicit = process.env.SESSION_SECRET?.trim();
+  if (explicit) return explicit;
+  const vercelAnchor = [
+    process.env.VERCEL_PROJECT_ID,
+    process.env.VERCEL_GIT_REPO_ID,
+    process.env.KV_REST_API_TOKEN,
+    process.env.UPSTASH_REDIS_REST_TOKEN,
+    process.env.ADMIN_PASSCODE,
+  ]
+    .filter(Boolean)
+    .join(':');
+  if (vercelAnchor) {
+    return crypto.createHash('sha256').update(`porseni-session:${vercelAnchor}`).digest('hex');
+  }
+  return RUNTIME_SESSION_SECRET;
 }
 
 function getEnvAdminPasscode(): string {

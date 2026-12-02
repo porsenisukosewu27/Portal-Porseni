@@ -1292,6 +1292,13 @@ export default function RegistrationView({
                       </table>
                     </div>
 
+                    {feedback?.type === 'err' && (
+                      <div className="p-3 rounded-lg border border-red-200 bg-red-50 text-xs font-medium text-red-800 flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>{feedback.text}</span>
+                      </div>
+                    )}
+
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
                       <label className="inline-flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
                         <input

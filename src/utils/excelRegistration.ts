@@ -1,3 +1,4 @@
+import * as XLSX from 'xlsx';
 import { COMPETITION_BRANCHES, PORSENI_EVENT_INFO, getBranchById } from '../data/juknis.ts';
 import type { CategoryGender, CompetitionBranch, Participant } from '../types.ts';
 import { validateJuknisEntry } from './scoring.ts';
@@ -324,17 +325,7 @@ function getBranchInstructionNote(branch: CompetitionBranch): string {
   return 'Perorangan wajib NISN (8–12 digit) · Maks Kelas 5 · Lahir >= 2014-07-01';
 }
 
-async function loadXlsx() {
-  const mod = await import('xlsx');
-  const maybeDefault = (mod as unknown as { default?: typeof mod }).default;
-  if (maybeDefault && typeof maybeDefault.read === 'function' && maybeDefault.utils) {
-    return maybeDefault;
-  }
-  return mod;
-}
-
 export async function downloadCollectiveExcelTemplate(madrasahName?: string): Promise<void> {
-  const XLSX = await loadXlsx();
 
   const wb = XLSX.utils.book_new();
 
@@ -488,7 +479,19 @@ export async function downloadCollectiveExcelTemplate(madrasahName?: string): Pr
   const safeMiSlug = (madrasahName ?? 'Kontingen_MI')
     .replace(/[^A-Za-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
-  XLSX.writeFile(wb, `Template_Pendaftaran_Kolektif_PORSENI_2027_${safeMiSlug}.xlsx`);
+  const filename = `Template_Pendaftaran_Kolektif_PORSENI_2027_${safeMiSlug}.xlsx`;
+  const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer;
+  const blob = new Blob([wbout], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 function findColumnIndex(headers: string[], candidates: string[]): number {
@@ -509,7 +512,6 @@ export async function parseCollectiveExcelFile(
   madrasahId: string
 ): Promise<ExcelParseSummary> {
   try {
-    const XLSX = await loadXlsx();
     const ssfParseDateCode = XLSX.SSF?.parse_date_code?.bind(XLSX.SSF);
     const buffer = await file.arrayBuffer();
     const wb = XLSX.read(buffer, { type: 'array', cellDates: false });
