@@ -44,6 +44,7 @@ interface RegistrationViewProps {
   onBatchRegister: (madrasahId: string, entries: BatchParticipantEntry[]) => Promise<string | null>;
   onUpdateParticipant: (participantId: string, patch: Partial<Participant>) => Promise<void>;
   onDeleteParticipant: (participantId: string) => Promise<void>;
+  onDeleteAllParticipants: (madrasahId?: string) => Promise<string | null>;
   onCreateMadrasah: (data: Omit<Madrasah, 'id'>) => Promise<string | null>;
   onUpdateMadrasah: (id: string, patch: Partial<Madrasah>) => Promise<void>;
 }
@@ -79,6 +80,7 @@ export default function RegistrationView({
   onBatchRegister,
   onUpdateParticipant,
   onDeleteParticipant,
+  onDeleteAllParticipants,
   onCreateMadrasah,
   onUpdateMadrasah,
 }: RegistrationViewProps) {
@@ -116,6 +118,8 @@ export default function RegistrationView({
     artOfficialPhone: '',
   });
   const [printContingentMode, setPrintContingentMode] = useState(false);
+  const [confirmDeleteAllMi, setConfirmDeleteAllMi] = useState(false);
+  const [deletingAllMi, setDeletingAllMi] = useState(false);
 
   const activeMiId = lockedMiId ?? selectedMiId;
   const selectedMi = useMemo(
@@ -1363,6 +1367,15 @@ export default function RegistrationView({
                 className="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-48"
               />
             </div>
+            {miParticipants.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteAllMi(true)}
+                className="px-3 py-1.5 border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Hapus Semua Siswa MI
+              </button>
+            )}
           </div>
         </div>
 
@@ -1616,6 +1629,60 @@ export default function RegistrationView({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Hapus Semua Siswa MI */}
+      {confirmDeleteAllMi && selectedMi && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 space-y-4 shadow-lg">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5 text-red-600" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Hapus Semua Siswa {selectedMi.name}?
+                </h3>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  Seluruh <strong>{miParticipants.length}</strong> data peserta/regu dari{' '}
+                  <strong>{selectedMi.name}</strong> beserta nilai juri terkait akan dihapus
+                  permanen.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={deletingAllMi}
+                onClick={() => setConfirmDeleteAllMi(false)}
+                className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deletingAllMi}
+                onClick={async () => {
+                  setDeletingAllMi(true);
+                  const err = await onDeleteAllParticipants(selectedMi.id);
+                  setDeletingAllMi(false);
+                  setConfirmDeleteAllMi(false);
+                  if (err) {
+                    setFeedback({ type: 'err', text: err });
+                  } else {
+                    setFeedback({
+                      type: 'ok',
+                      text: `Seluruh data peserta ${selectedMi.name} telah dihapus.`,
+                    });
+                  }
+                }}
+                className="px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-slate-400 text-white rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                {deletingAllMi ? 'Menghapus...' : 'Ya, Hapus Semua'}
+              </button>
+            </div>
           </div>
         </div>
       )}

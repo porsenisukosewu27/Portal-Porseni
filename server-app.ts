@@ -1194,6 +1194,75 @@ export function createApiApp(): express.Express {
     res.json(buildSanitizedDbForUser(db, req.user!));
   });
 
+  app.delete('/api/participants', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const role = req.user!.role;
+    if (role !== 'admin' && role !== 'panitia' && role !== 'lembaga') {
+      res.status(403).json({ error: 'Tidak memiliki izin menghapus data peserta.' });
+      return;
+    }
+
+    const requestedMiId =
+      typeof req.query.madrasahId === 'string' && req.query.madrasahId.trim() !== ''
+        ? req.query.madrasahId.trim()
+        : undefined;
+
+    const targetMiId = role === 'lembaga' ? req.user!.madrasahId : requestedMiId;
+    const db = ensureDb();
+
+    if (!targetMiId) {
+      db.participants = [];
+      db.scores = {};
+      db.matches = [];
+      db.championships = {};
+    } else {
+      const deletedIds = new Set(
+        db.participants.filter((p) => p.madrasahId === targetMiId).map((p) => p.id)
+      );
+      db.participants = db.participants.filter((p) => p.madrasahId !== targetMiId);
+      for (const pid of deletedIds) {
+        delete db.scores[pid];
+      }
+      db.matches = db.matches.filter(
+        (m) =>
+          (!m.participantAId || !deletedIds.has(m.participantAId)) &&
+          (!m.participantBId || !deletedIds.has(m.participantBId)) &&
+          (!m.winnerId || !deletedIds.has(m.winnerId))
+      );
+      if (db.championships) {
+        for (const [key, entry] of Object.entries(db.championships)) {
+          const nextEntry: BranchChampionshipEntry = {
+            ...entry,
+            juara1:
+              entry.juara1 && deletedIds.has(entry.juara1.participantId)
+                ? undefined
+                : entry.juara1,
+            juara2:
+              entry.juara2 && deletedIds.has(entry.juara2.participantId)
+                ? undefined
+                : entry.juara2,
+            juara3:
+              entry.juara3 && deletedIds.has(entry.juara3.participantId)
+                ? undefined
+                : entry.juara3,
+            juara3b:
+              entry.juara3b && deletedIds.has(entry.juara3b.participantId)
+                ? undefined
+                : entry.juara3b,
+          };
+          if (!nextEntry.juara1 && !nextEntry.juara2 && !nextEntry.juara3 && !nextEntry.juara3b) {
+            delete db.championships[key];
+          } else {
+            db.championships[key] = nextEntry;
+          }
+        }
+      }
+    }
+
+    saveDb(db);
+    await flushKvWrites();
+    res.json(buildSanitizedDbForUser(db, req.user!));
+  });
+
   app.delete('/api/participants/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
     const role = req.user!.role;
     const db = ensureDb();

@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Building2, Download, Printer, Search, Shuffle } from 'lucide-react';
+import {
+  AlertTriangle,
+  Building2,
+  CheckCircle2,
+  Download,
+  Printer,
+  Search,
+  Shuffle,
+  Trash2,
+} from 'lucide-react';
 import { COMPETITION_BRANCHES, PORSENI_LOGO_URL, getBranchById } from '../data/juknis.ts';
 import type { CategoryGender, FieldType, Madrasah, Participant, PorseniDatabase } from '../types.ts';
 
@@ -12,6 +21,8 @@ interface RecapViewProps {
   canViewFullRecaps: boolean;
   canVerifyStatus: boolean;
   onUpdateParticipant: (participantId: string, patch: Partial<Participant>) => Promise<void>;
+  onDeleteParticipant: (participantId: string) => Promise<void>;
+  onDeleteAllParticipants: (madrasahId?: string) => Promise<string | null>;
   onRandomizeDraw: (branchId: string, category: 'all' | CategoryGender) => Promise<void>;
 }
 
@@ -21,6 +32,11 @@ type PrintDocMode =
   | { type: 'roll_call' }
   | { type: 'madrasah'; madrasahId: string };
 
+type ConfirmDeleteState =
+  | null
+  | { mode: 'all' }
+  | { mode: 'madrasah'; madrasah: Madrasah; count: number };
+
 export default function RecapView({
   db,
   allowedField,
@@ -28,6 +44,8 @@ export default function RecapView({
   canViewFullRecaps,
   canVerifyStatus,
   onUpdateParticipant,
+  onDeleteParticipant,
+  onDeleteAllParticipants,
   onRandomizeDraw,
 }: RecapViewProps) {
   const [recapMode, setRecapMode] = useState<RecapTabMode>(
@@ -46,6 +64,13 @@ export default function RecapView({
   const [miSearch, setMiSearch] = useState('');
   const [selectedMiId, setSelectedMiId] = useState<string>(db.madrasahs[0]?.id ?? '');
   const [printMode, setPrintMode] = useState<PrintDocMode>(null);
+
+  // Bulk delete state
+  const [confirmDelete, setConfirmDelete] = useState<ConfirmDeleteState>(null);
+  const [deletingAll, setDeletingAll] = useState(false);
+  const [recapFeedback, setRecapFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(
+    null
+  );
 
   useEffect(() => {
     if (!canViewFullRecaps) {
@@ -391,15 +416,22 @@ export default function RecapView({
             <table className="w-full border-collapse border border-slate-400 text-xs">
               <thead>
                 <tr className="bg-slate-100">
-                  <th className="border border-slate-400 px-2 py-1.5 text-center w-8">No</th>
-                  <th className="border border-slate-400 px-2 py-1.5 text-left">Bidang</th>
-                  <th className="border border-slate-400 px-2 py-1.5 text-left">Cabang Lomba</th>
-                  <th className="border border-slate-400 px-2 py-1.5 text-left">No. BIB</th>
-                  <th className="border border-slate-400 px-2 py-1.5 text-left">Nama Peserta / Regu</th>
-                  <th className="border border-slate-400 px-2 py-1.5 text-center">Kat</th>
-                  <th className="border border-slate-400 px-2 py-1.5 text-left">NISN</th>
-                  <th className="border border-slate-400 px-2 py-1.5 text-center">Kls</th>
-                  <th className="border border-slate-400 px-2 py-1.5 text-center">Status</th>
+                  <th className="border border-slate-400 px-2 py-2 text-center w-10">No</th>
+                  <th className="border border-slate-400 px-2 py-2 text-left whitespace-nowrap">
+                    No. BIB
+                  </th>
+                  <th className="border border-slate-400 px-2 py-2 text-left">Nama Peserta / Regu</th>
+                  <th className="border border-slate-400 px-2 py-2 text-left whitespace-nowrap">
+                    NISN
+                  </th>
+                  <th className="border border-slate-400 px-2 py-2 text-center w-12">Kls</th>
+                  <th className="border border-slate-400 px-2 py-2 text-center whitespace-nowrap">
+                    Tgl Lahir
+                  </th>
+                  <th className="border border-slate-400 px-2 py-2 text-center">Bidang</th>
+                  <th className="border border-slate-400 px-2 py-2 text-left">Cabang Lomba</th>
+                  <th className="border border-slate-400 px-2 py-2 text-center">Kat</th>
+                  <th className="border border-slate-400 px-2 py-2 text-center">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -414,30 +446,33 @@ export default function RecapView({
                   .map((p, idx) => {
                     const b = getBranchById(p.branchId);
                     return (
-                      <tr key={p.id}>
-                        <td className="border border-slate-400 px-2 py-1 text-center font-mono-num">
+                      <tr key={p.id} className="align-middle">
+                        <td className="border border-slate-400 px-2 py-1.5 text-center font-mono-num">
                           {idx + 1}
                         </td>
-                        <td className="border border-slate-400 px-2 py-1">
-                          {b?.field === 'olahraga' ? 'Cabor' : 'Casen'}
-                        </td>
-                        <td className="border border-slate-400 px-2 py-1">{b?.shortName}</td>
-                        <td className="border border-slate-400 px-2 py-1 font-mono-num">
+                        <td className="border border-slate-400 px-2 py-1.5 font-mono-num whitespace-nowrap">
                           {p.bibNumber}
                         </td>
-                        <td className="border border-slate-400 px-2 py-1 font-medium">
+                        <td className="border border-slate-400 px-2 py-1.5 font-medium">
                           {p.fullName}
                         </td>
-                        <td className="border border-slate-400 px-2 py-1 text-center capitalize">
-                          {p.category}
-                        </td>
-                        <td className="border border-slate-400 px-2 py-1 font-mono-num">
+                        <td className="border border-slate-400 px-2 py-1.5 font-mono-num whitespace-nowrap">
                           {p.nisn}
                         </td>
-                        <td className="border border-slate-400 px-2 py-1 text-center font-mono-num">
+                        <td className="border border-slate-400 px-2 py-1.5 text-center font-mono-num">
                           {p.grade}
                         </td>
-                        <td className="border border-slate-400 px-2 py-1 text-center capitalize">
+                        <td className="border border-slate-400 px-2 py-1.5 text-center font-mono-num whitespace-nowrap">
+                          {p.birthDate}
+                        </td>
+                        <td className="border border-slate-400 px-2 py-1.5 text-center">
+                          {b?.field === 'olahraga' ? 'Cabor' : 'Casen'}
+                        </td>
+                        <td className="border border-slate-400 px-2 py-1.5">{b?.shortName}</td>
+                        <td className="border border-slate-400 px-2 py-1.5 text-center capitalize">
+                          {p.category}
+                        </td>
+                        <td className="border border-slate-400 px-2 py-1.5 text-center capitalize">
                           {p.status}
                         </td>
                       </tr>
@@ -508,22 +543,28 @@ export default function RecapView({
           <table className="w-full border-collapse border border-slate-400 text-xs">
             <thead>
               <tr className="bg-slate-100">
-                <th className="border border-slate-400 px-2 py-1.5 text-center w-12">
+                <th className="border border-slate-400 px-2 py-2 text-center w-12">
                   {isAllPrint ? 'No' : 'Undian'}
                 </th>
-                <th className="border border-slate-400 px-2 py-1.5 text-left w-24">No. BIB</th>
-                <th className="border border-slate-400 px-2 py-1.5 text-left">Nama Peserta / Regu</th>
-                <th className="border border-slate-400 px-2 py-1.5 text-left">Asal Lembaga MI</th>
-                <th className="border border-slate-400 px-2 py-1.5 text-left">Cabang</th>
-                <th className="border border-slate-400 px-2 py-1.5 text-center w-16">Kat</th>
-                <th className="border border-slate-400 px-2 py-1.5 text-center w-24">
+                <th className="border border-slate-400 px-2 py-2 text-left whitespace-nowrap w-24">
+                  No. BIB
+                </th>
+                <th className="border border-slate-400 px-2 py-2 text-left">Nama Peserta / Regu</th>
+                <th className="border border-slate-400 px-2 py-2 text-left whitespace-nowrap">
+                  NISN
+                </th>
+                <th className="border border-slate-400 px-2 py-2 text-center w-10">Kls</th>
+                <th className="border border-slate-400 px-2 py-2 text-left">Asal Lembaga MI</th>
+                <th className="border border-slate-400 px-2 py-2 text-left">Cabang</th>
+                <th className="border border-slate-400 px-2 py-2 text-center w-16">Kat</th>
+                <th className="border border-slate-400 px-2 py-2 text-center w-24">
                   {isAllPrint ? 'Status' : 'Paraf Hadir'}
                 </th>
               </tr>
             </thead>
             <tbody>
               {filteredParticipants.map((p, idx) => (
-                <tr key={p.id}>
+                <tr key={p.id} className="align-middle">
                   <td className="border border-slate-400 px-2 py-2 text-center font-mono-num font-bold">
                     {isAllPrint
                       ? idx + 1
@@ -531,10 +572,16 @@ export default function RecapView({
                       ? String(p.drawNumber).padStart(2, '0')
                       : idx + 1}
                   </td>
-                  <td className="border border-slate-400 px-2 py-2 font-mono-num">
+                  <td className="border border-slate-400 px-2 py-2 font-mono-num whitespace-nowrap">
                     {p.bibNumber}
                   </td>
                   <td className="border border-slate-400 px-2 py-2 font-medium">{p.fullName}</td>
+                  <td className="border border-slate-400 px-2 py-2 font-mono-num whitespace-nowrap">
+                    {p.nisn}
+                  </td>
+                  <td className="border border-slate-400 px-2 py-2 text-center font-mono-num">
+                    {p.grade}
+                  </td>
                   <td className="border border-slate-400 px-2 py-2">
                     {madrasahMap.get(p.madrasahId)?.name}
                   </td>
@@ -744,85 +791,115 @@ export default function RecapView({
                   atau mencetak rekap lembaga.
                 </p>
               </div>
-              <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Cari nama MI atau NSM..."
-                  value={miSearch}
-                  onChange={(e) => setMiSearch(e.target.value)}
-                  className="pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-xs w-64 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                />
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="Cari nama MI atau NSM..."
+                    value={miSearch}
+                    onChange={(e) => setMiSearch(e.target.value)}
+                    className="pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-xs w-60 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  />
+                </div>
+                {canVerifyStatus && db.participants.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete({ mode: 'all' })}
+                    className="px-3 py-2 border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Hapus Semua Data Siswa
+                  </button>
+                )}
               </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500">
-                    <th className="py-2.5 pr-2 w-10">No</th>
-                    <th className="py-2.5 px-2">NSM</th>
-                    <th className="py-2.5 px-3">Nama Lembaga MI</th>
-                    <th className="py-2.5 px-2 text-center">Cabor (Pa/Pi)</th>
-                    <th className="py-2.5 px-2 text-center">Casen (Pa/Pi)</th>
-                    <th className="py-2.5 px-2 text-center">Total Aktif</th>
-                    <th className="py-2.5 px-2 text-center">Terverifikasi</th>
-                    <th className="py-2.5 pl-3 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
-                  {madrasahRecapRows.map((row, idx) => {
-                    const isSelected = selectedMiDetail?.mi.id === row.mi.id;
-                    return (
-                      <tr
-                        key={row.mi.id}
-                        onClick={() => setSelectedMiId(row.mi.id)}
-                        className={`cursor-pointer transition-colors ${
-                          isSelected ? 'bg-emerald-50/70' : 'hover:bg-slate-50/70'
-                        }`}
-                      >
-                        <td className="py-2.5 pr-2 text-xs font-mono-num text-slate-500">
-                          {idx + 1}
-                        </td>
-                        <td className="py-2.5 px-2 text-xs font-mono-num text-slate-600">
-                          {row.mi.nsm || '-'}
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <div className="font-semibold text-slate-900">{row.mi.name}</div>
-                          <div className="text-xs text-slate-500">
-                            Kepala: {row.mi.headmasterName}
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-2 text-center text-xs font-mono-num text-slate-700">
-                          {row.totalCabor} ({row.caborPa}/{row.caborPi})
-                        </td>
-                        <td className="py-2.5 px-2 text-center text-xs font-mono-num text-slate-700">
-                          {row.totalCasen} ({row.casenPa}/{row.casenPi})
-                        </td>
-                        <td className="py-2.5 px-2 text-center text-xs font-mono-num font-bold text-slate-900">
-                          {row.total}
-                        </td>
-                        <td className="py-2.5 px-2 text-center text-xs font-mono-num font-semibold text-emerald-700">
-                          {row.verified}
-                        </td>
-                        <td className="py-2.5 pl-3 text-right">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedMiId(row.mi.id);
-                              setPrintMode({ type: 'madrasah', madrasahId: row.mi.id });
-                            }}
-                            className="px-2.5 py-1 border border-slate-200 bg-white hover:bg-slate-50 rounded text-xs font-medium text-slate-700 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
-                          >
-                            <Printer className="w-3 h-3" /> Cetak MI
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            {recapFeedback && (
+              <div
+                className={`p-3 rounded-lg border text-xs font-medium flex items-center gap-2 ${
+                  recapFeedback.type === 'ok'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-red-50 border-red-200 text-red-800'
+                }`}
+              >
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{recapFeedback.text}</span>
+              </div>
+            )}
+
+            <div className="border border-slate-200 rounded-xl overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider font-semibold text-slate-600">
+                      <th className="py-3 px-3 w-12 text-center whitespace-nowrap">No</th>
+                      <th className="py-3 px-3 w-32 whitespace-nowrap">NSM</th>
+                      <th className="py-3 px-3 min-w-[220px]">Nama Lembaga MI</th>
+                      <th className="py-3 px-3 text-center whitespace-nowrap">Cabor (Pa/Pi)</th>
+                      <th className="py-3 px-3 text-center whitespace-nowrap">Casen (Pa/Pi)</th>
+                      <th className="py-3 px-3 text-center whitespace-nowrap w-24">Total Aktif</th>
+                      <th className="py-3 px-3 text-center whitespace-nowrap w-24">Terverifikasi</th>
+                      <th className="py-3 px-3 text-right whitespace-nowrap w-28">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-sm">
+                    {madrasahRecapRows.map((row, idx) => {
+                      const isSelected = selectedMiDetail?.mi.id === row.mi.id;
+                      return (
+                        <tr
+                          key={row.mi.id}
+                          onClick={() => setSelectedMiId(row.mi.id)}
+                          className={`align-middle cursor-pointer transition-colors ${
+                            isSelected
+                              ? 'bg-emerald-50/80'
+                              : 'odd:bg-white even:bg-slate-50/40 hover:bg-emerald-50/30'
+                          }`}
+                        >
+                          <td className="py-2.5 px-3 text-center text-xs font-mono-num text-slate-500">
+                            {idx + 1}
+                          </td>
+                          <td className="py-2.5 px-3 text-xs font-mono-num text-slate-600 whitespace-nowrap">
+                            {row.mi.nsm || '-'}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <div className="font-semibold text-slate-900 text-xs sm:text-sm">
+                              {row.mi.name}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              Kepala: {row.mi.headmasterName}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-center text-xs font-mono-num text-slate-700 whitespace-nowrap">
+                            {row.totalCabor} ({row.caborPa}/{row.caborPi})
+                          </td>
+                          <td className="py-2.5 px-3 text-center text-xs font-mono-num text-slate-700 whitespace-nowrap">
+                            {row.totalCasen} ({row.casenPa}/{row.casenPi})
+                          </td>
+                          <td className="py-2.5 px-3 text-center text-xs font-mono-num font-bold text-slate-900">
+                            {row.total}
+                          </td>
+                          <td className="py-2.5 px-3 text-center text-xs font-mono-num font-semibold text-emerald-700">
+                            {row.verified}
+                          </td>
+                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedMiId(row.mi.id);
+                                setPrintMode({ type: 'madrasah', madrasahId: row.mi.id });
+                              }}
+                              className="px-2.5 py-1.5 border border-slate-200 bg-white hover:bg-slate-50 rounded-lg text-xs font-medium text-slate-700 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                            >
+                              <Printer className="w-3 h-3" /> Cetak MI
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </section>
 
@@ -844,7 +921,22 @@ export default function RecapView({
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {canVerifyStatus && selectedMiDetail.allParticipants.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfirmDelete({
+                          mode: 'madrasah',
+                          madrasah: selectedMiDetail.mi,
+                          count: selectedMiDetail.allParticipants.length,
+                        })
+                      }
+                      className="px-3 py-2 bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Hapus Siswa MI Ini
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() =>
@@ -874,90 +966,138 @@ export default function RecapView({
                   Lembaga ini belum mendaftarkan peserta pada Porseni MI 2027.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500">
-                        <th className="py-2.5 pr-2">No. BIB</th>
-                        <th className="py-2.5 px-3">Bidang</th>
-                        <th className="py-2.5 px-3">Cabang Lomba</th>
-                        <th className="py-2.5 px-3">Kategori</th>
-                        <th className="py-2.5 px-3">Nama Peserta / Regu</th>
-                        <th className="py-2.5 px-3">Materi / Anggota</th>
-                        <th className="py-2.5 pl-3 text-right">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 text-sm">
-                      {selectedMiDetail.allParticipants
-                        .slice()
-                        .sort((a, b) => {
-                          const fa = getBranchById(a.branchId)?.field ?? '';
-                          const fb = getBranchById(b.branchId)?.field ?? '';
-                          if (fa !== fb) return fa.localeCompare(fb);
-                          return a.branchId.localeCompare(b.branchId);
-                        })
-                        .map((p) => {
-                          const branch = getBranchById(p.branchId);
-                          return (
-                            <tr key={p.id} className="hover:bg-slate-50/70">
-                              <td className="py-2.5 pr-2 font-mono-num text-xs text-slate-700">
-                                {p.bibNumber}
-                              </td>
-                              <td className="py-2.5 px-3 text-xs font-medium text-slate-600">
-                                {branch?.field === 'olahraga' ? 'Cabor' : 'Casen'}
-                              </td>
-                              <td className="py-2.5 px-3 text-xs text-slate-800">
-                                {branch?.name}
-                              </td>
-                              <td className="py-2.5 px-3 text-xs capitalize text-slate-700">
-                                {p.category}
-                              </td>
-                              <td className="py-2.5 px-3">
-                                <div className="font-medium text-slate-900">{p.fullName}</div>
-                                <div className="text-xs font-mono-num text-slate-500">
-                                  NISN {p.nisn} · Kls {p.grade} · {p.birthDate}
-                                </div>
-                              </td>
-                              <td className="py-2.5 px-3 text-xs text-slate-600 max-w-xs truncate">
-                                {p.selectedMaterial ??
-                                  (p.teamMembers ? `${p.teamMembers.length} anggota regu` : '—')}
-                              </td>
-                              <td className="py-2.5 pl-3 text-right">
-                                {canVerifyStatus ? (
-                                  <select
-                                    value={p.status}
-                                    onChange={(e) =>
-                                      handleStatusChange(
-                                        p.id,
-                                        e.target.value as
-                                          | 'terdaftar'
-                                          | 'terverifikasi'
-                                          | 'diskualifikasi'
-                                      )
-                                    }
-                                    className={`px-2 py-1 rounded border text-xs font-medium ${
-                                      p.status === 'terverifikasi'
-                                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                                        : p.status === 'diskualifikasi'
-                                        ? 'border-red-300 bg-red-50 text-red-700'
-                                        : 'border-amber-300 bg-amber-50 text-amber-800'
+                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider font-semibold text-slate-600">
+                          <th className="py-3 px-3 w-12 text-center whitespace-nowrap">No</th>
+                          <th className="py-3 px-3 w-28 whitespace-nowrap">No. BIB</th>
+                          <th className="py-3 px-3 min-w-[180px]">Nama Peserta / Regu</th>
+                          <th className="py-3 px-3 w-28 whitespace-nowrap">NISN</th>
+                          <th className="py-3 px-2.5 w-14 text-center whitespace-nowrap">Kls</th>
+                          <th className="py-3 px-3 w-28 whitespace-nowrap">Tgl Lahir</th>
+                          <th className="py-3 px-2.5 w-20 text-center whitespace-nowrap">Bidang</th>
+                          <th className="py-3 px-3 min-w-[150px]">Cabang Lomba</th>
+                          <th className="py-3 px-2.5 w-20 text-center whitespace-nowrap">Kat</th>
+                          <th className="py-3 px-3 min-w-[140px]">Materi / Anggota</th>
+                          <th className="py-3 px-3 w-32 text-center whitespace-nowrap">Status</th>
+                          {canVerifyStatus && (
+                            <th className="py-3 px-3 w-16 text-center whitespace-nowrap">Aksi</th>
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-sm">
+                        {selectedMiDetail.allParticipants
+                          .slice()
+                          .sort((a, b) => {
+                            const fa = getBranchById(a.branchId)?.field ?? '';
+                            const fb = getBranchById(b.branchId)?.field ?? '';
+                            if (fa !== fb) return fa.localeCompare(fb);
+                            return a.branchId.localeCompare(b.branchId);
+                          })
+                          .map((p, idx) => {
+                            const branch = getBranchById(p.branchId);
+                            const noteText =
+                              p.selectedMaterial ??
+                              (p.teamMembers && p.teamMembers.length > 0
+                                ? `${p.teamMembers.length} anggota regu`
+                                : '—');
+                            return (
+                              <tr
+                                key={p.id}
+                                className="align-middle odd:bg-white even:bg-slate-50/40 hover:bg-emerald-50/30 transition-colors"
+                              >
+                                <td className="py-2.5 px-3 text-center font-mono-num text-xs text-slate-500">
+                                  {idx + 1}
+                                </td>
+                                <td className="py-2.5 px-3 font-mono-num text-xs font-semibold text-slate-700 whitespace-nowrap">
+                                  {p.bibNumber}
+                                </td>
+                                <td className="py-2.5 px-3 font-semibold text-slate-900 text-xs sm:text-sm whitespace-nowrap">
+                                  {p.fullName}
+                                </td>
+                                <td className="py-2.5 px-3 font-mono-num text-xs text-slate-600 whitespace-nowrap">
+                                  {p.nisn || '-'}
+                                </td>
+                                <td className="py-2.5 px-2.5 text-center font-mono-num text-xs text-slate-700">
+                                  {p.grade}
+                                </td>
+                                <td className="py-2.5 px-3 font-mono-num text-xs text-slate-600 whitespace-nowrap">
+                                  {p.birthDate}
+                                </td>
+                                <td className="py-2.5 px-2.5 text-center whitespace-nowrap">
+                                  <span
+                                    className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold ${
+                                      branch?.field === 'olahraga'
+                                        ? 'bg-sky-50 text-sky-800 border border-sky-200'
+                                        : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                                     }`}
                                   >
-                                    <option value="terdaftar">Terdaftar</option>
-                                    <option value="terverifikasi">Terverifikasi</option>
-                                    <option value="diskualifikasi">Diskualifikasi</option>
-                                  </select>
-                                ) : (
-                                  <span className="text-xs font-semibold capitalize text-slate-700">
-                                    {p.status}
+                                    {branch?.field === 'olahraga' ? 'Cabor' : 'Casen'}
                                   </span>
+                                </td>
+                                <td className="py-2.5 px-3 text-xs text-slate-800 whitespace-nowrap">
+                                  {branch?.shortName ?? branch?.name}
+                                </td>
+                                <td className="py-2.5 px-2.5 text-center text-xs capitalize font-medium text-slate-700 whitespace-nowrap">
+                                  {p.category}
+                                </td>
+                                <td
+                                  className="py-2.5 px-3 text-xs text-slate-600 max-w-[200px] truncate"
+                                  title={noteText}
+                                >
+                                  {noteText}
+                                </td>
+                                <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                                  {canVerifyStatus ? (
+                                    <select
+                                      value={p.status}
+                                      onChange={(e) =>
+                                        handleStatusChange(
+                                          p.id,
+                                          e.target.value as
+                                            | 'terdaftar'
+                                            | 'terverifikasi'
+                                            | 'diskualifikasi'
+                                        )
+                                      }
+                                      className={`px-2 py-1 rounded-md border text-xs font-medium cursor-pointer ${
+                                        p.status === 'terverifikasi'
+                                          ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                          : p.status === 'diskualifikasi'
+                                          ? 'border-red-300 bg-red-50 text-red-700'
+                                          : 'border-amber-300 bg-amber-50 text-amber-800'
+                                      }`}
+                                    >
+                                      <option value="terdaftar">Terdaftar</option>
+                                      <option value="terverifikasi">Terverifikasi</option>
+                                      <option value="diskualifikasi">Diskualifikasi</option>
+                                    </select>
+                                  ) : (
+                                    <span className="text-xs font-semibold capitalize text-slate-700">
+                                      {p.status}
+                                    </span>
+                                  )}
+                                </td>
+                                {canVerifyStatus && (
+                                  <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                                    <button
+                                      type="button"
+                                      onClick={() => void onDeleteParticipant(p.id)}
+                                      className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
+                                      title="Hapus peserta ini"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </td>
                                 )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                    </tbody>
-                  </table>
+                              </tr>
+                            );
+                          })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
             </section>
@@ -1097,119 +1237,282 @@ export default function RecapView({
                 <Printer className="w-3.5 h-3.5" />{' '}
                 {effectiveMode === 'all_participants' ? 'Cetak Rekap Peserta' : 'Cetak Roll Call'}
               </button>
+              {canVerifyStatus && db.participants.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete({ mode: 'all' })}
+                  className="px-3 py-2 bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Hapus Semua Data Siswa
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="text-xs text-slate-500">
-            Menampilkan{' '}
-            <strong className="font-mono-num text-slate-800">{filteredParticipants.length}</strong>{' '}
-            peserta/regu terdaftar
+          {recapFeedback && (
+            <div
+              className={`p-3 rounded-lg border text-xs font-medium flex items-center gap-2 ${
+                recapFeedback.type === 'ok'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-red-50 border-red-200 text-red-800'
+              }`}
+            >
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{recapFeedback.text}</span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <div>
+              Menampilkan{' '}
+              <strong className="font-mono-num text-slate-800">{filteredParticipants.length}</strong>{' '}
+              peserta/regu terdaftar
+              {db.participants.length > 0 && filteredParticipants.length !== db.participants.length && (
+                <span>
+                  {' '}
+                  dari total{' '}
+                  <strong className="font-mono-num text-slate-700">
+                    {db.participants.length}
+                  </strong>{' '}
+                  data
+                </span>
+              )}
+            </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500">
-                  <th className="py-2.5 pr-2 w-14">Undian</th>
-                  <th className="py-2.5 px-2 w-24">No. BIB</th>
-                  <th className="py-2.5 px-3">Nama Peserta / Regu</th>
-                  <th className="py-2.5 px-3">Lembaga MI</th>
-                  <th className="py-2.5 px-3">Bidang &amp; Cabang</th>
-                  <th className="py-2.5 px-2">Kategori</th>
-                  <th className="py-2.5 px-3">Materi / Catatan</th>
-                  <th className="py-2.5 pl-3 text-right">Status Keabsahan</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {filteredParticipants.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="py-10 text-center text-slate-500 text-sm">
-                      Tidak ada peserta sesuai filter yang dipilih.
-                    </td>
+          <div className="border border-slate-200 rounded-xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider font-semibold text-slate-600">
+                    <th className="py-3 px-3 w-12 text-center whitespace-nowrap">No</th>
+                    <th className="py-3 px-2.5 w-16 text-center whitespace-nowrap">Undian</th>
+                    <th className="py-3 px-3 w-28 whitespace-nowrap">No. BIB</th>
+                    <th className="py-3 px-3 min-w-[180px]">Nama Peserta / Regu</th>
+                    <th className="py-3 px-3 w-28 whitespace-nowrap">NISN</th>
+                    <th className="py-3 px-2.5 w-14 text-center whitespace-nowrap">Kls</th>
+                    <th className="py-3 px-3 w-28 whitespace-nowrap">Tgl Lahir</th>
+                    <th className="py-3 px-3 min-w-[190px]">Lembaga MI</th>
+                    <th className="py-3 px-2.5 w-20 text-center whitespace-nowrap">Bidang</th>
+                    <th className="py-3 px-3 min-w-[155px]">Cabang Lomba</th>
+                    <th className="py-3 px-2.5 w-20 text-center whitespace-nowrap">Kat</th>
+                    <th className="py-3 px-3 min-w-[140px]">Materi / Anggota</th>
+                    <th className="py-3 px-3 w-32 text-center whitespace-nowrap">Status</th>
+                    {canVerifyStatus && (
+                      <th className="py-3 px-3 w-16 text-center whitespace-nowrap">Aksi</th>
+                    )}
                   </tr>
-                ) : (
-                  filteredParticipants.map((p) => {
-                    const branch = getBranchById(p.branchId);
-                    const mi = madrasahMap.get(p.madrasahId);
-                    return (
-                      <tr key={p.id} className="hover:bg-slate-50/70">
-                        <td className="py-2.5 pr-2 font-mono-num text-xs font-bold text-slate-700">
-                          {p.drawNumber ? String(p.drawNumber).padStart(2, '0') : '—'}
-                        </td>
-                        <td className="py-2.5 px-2 font-mono-num text-xs text-slate-700">
-                          {p.bibNumber}
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <div className="font-medium text-slate-900">{p.fullName}</div>
-                          <div className="text-xs font-mono-num text-slate-500">
-                            NISN {p.nisn} · Kls {p.grade} · {p.birthDate}
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-3 text-xs text-slate-800">{mi?.name ?? '-'}</td>
-                        <td className="py-2.5 px-3 text-xs text-slate-700">
-                          <span className="font-semibold">
-                            {branch?.field === 'olahraga' ? 'Cabor' : 'Casen'}
-                          </span>{' '}
-                          · {branch?.name}
-                        </td>
-                        <td className="py-2.5 px-2 text-xs capitalize font-medium text-slate-700">
-                          {p.category}
-                        </td>
-                        <td className="py-2.5 px-3 text-xs text-slate-600 max-w-xs truncate">
-                          {p.selectedMaterial ??
-                            (p.teamMembers ? `${p.teamMembers.length} anggota regu` : '—')}
-                        </td>
-                        <td className="py-2.5 pl-3 text-right">
-                          {canVerifyStatus ? (
-                            <select
-                              value={p.status}
-                              onChange={(e) =>
-                                handleStatusChange(
-                                  p.id,
-                                  e.target.value as
-                                    | 'terdaftar'
-                                    | 'terverifikasi'
-                                    | 'diskualifikasi'
-                                )
-                              }
-                              className={`px-2 py-1 rounded border text-xs font-medium ${
-                                p.status === 'terverifikasi'
-                                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                                  : p.status === 'diskualifikasi'
-                                  ? 'border-red-300 bg-red-50 text-red-700'
-                                  : 'border-amber-300 bg-amber-50 text-amber-800'
-                              }`}
-                            >
-                              <option value="terdaftar">Terdaftar</option>
-                              <option value="terverifikasi">Terverifikasi</option>
-                              <option value="diskualifikasi">Diskualifikasi</option>
-                            </select>
-                          ) : (
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {filteredParticipants.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={canVerifyStatus ? 14 : 13}
+                        className="py-12 text-center text-slate-500 text-sm"
+                      >
+                        {db.participants.length === 0
+                          ? 'Belum ada data siswa/peserta terdaftar.'
+                          : 'Tidak ada peserta sesuai filter yang dipilih.'}
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredParticipants.map((p, idx) => {
+                      const branch = getBranchById(p.branchId);
+                      const mi = madrasahMap.get(p.madrasahId);
+                      const noteText =
+                        p.selectedMaterial ??
+                        (p.teamMembers && p.teamMembers.length > 0
+                          ? `${p.teamMembers.length} anggota regu`
+                          : '—');
+                      return (
+                        <tr
+                          key={p.id}
+                          className="align-middle odd:bg-white even:bg-slate-50/40 hover:bg-emerald-50/30 transition-colors"
+                        >
+                          <td className="py-2.5 px-3 text-center font-mono-num text-xs text-slate-500">
+                            {idx + 1}
+                          </td>
+                          <td className="py-2.5 px-2.5 text-center font-mono-num text-xs font-bold text-slate-700">
+                            {p.drawNumber ? String(p.drawNumber).padStart(2, '0') : '—'}
+                          </td>
+                          <td className="py-2.5 px-3 font-mono-num text-xs font-semibold text-slate-800 whitespace-nowrap">
+                            {p.bibNumber}
+                          </td>
+                          <td className="py-2.5 px-3 font-semibold text-slate-900 text-xs sm:text-sm whitespace-nowrap">
+                            {p.fullName}
+                          </td>
+                          <td className="py-2.5 px-3 font-mono-num text-xs text-slate-600 whitespace-nowrap">
+                            {p.nisn || '-'}
+                          </td>
+                          <td className="py-2.5 px-2.5 text-center font-mono-num text-xs text-slate-700">
+                            {p.grade}
+                          </td>
+                          <td className="py-2.5 px-3 font-mono-num text-xs text-slate-600 whitespace-nowrap">
+                            {p.birthDate}
+                          </td>
+                          <td className="py-2.5 px-3 text-xs font-medium text-slate-800 whitespace-nowrap">
+                            {mi?.name ?? '-'}
+                          </td>
+                          <td className="py-2.5 px-2.5 text-center whitespace-nowrap">
                             <span
-                              className={`text-xs font-semibold ${
-                                p.status === 'terverifikasi'
-                                  ? 'text-emerald-700'
-                                  : p.status === 'diskualifikasi'
-                                  ? 'text-red-600'
-                                  : 'text-amber-700'
+                              className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold ${
+                                branch?.field === 'olahraga'
+                                  ? 'bg-sky-50 text-sky-800 border border-sky-200'
+                                  : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                               }`}
                             >
-                              {p.status === 'terverifikasi'
-                                ? 'Terverifikasi'
-                                : p.status === 'diskualifikasi'
-                                ? 'Diskualifikasi'
-                                : 'Terdaftar'}
+                              {branch?.field === 'olahraga' ? 'Cabor' : 'Casen'}
                             </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-xs text-slate-800 whitespace-nowrap">
+                            {branch?.shortName ?? branch?.name}
+                          </td>
+                          <td className="py-2.5 px-2.5 text-center text-xs capitalize font-medium text-slate-700 whitespace-nowrap">
+                            {p.category}
+                          </td>
+                          <td
+                            className="py-2.5 px-3 text-xs text-slate-600 max-w-[200px] truncate"
+                            title={noteText}
+                          >
+                            {noteText}
+                          </td>
+                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                            {canVerifyStatus ? (
+                              <select
+                                value={p.status}
+                                onChange={(e) =>
+                                  handleStatusChange(
+                                    p.id,
+                                    e.target.value as
+                                      | 'terdaftar'
+                                      | 'terverifikasi'
+                                      | 'diskualifikasi'
+                                  )
+                                }
+                                className={`px-2 py-1 rounded-md border text-xs font-medium cursor-pointer ${
+                                  p.status === 'terverifikasi'
+                                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                    : p.status === 'diskualifikasi'
+                                    ? 'border-red-300 bg-red-50 text-red-700'
+                                    : 'border-amber-300 bg-amber-50 text-amber-800'
+                                }`}
+                              >
+                                <option value="terdaftar">Terdaftar</option>
+                                <option value="terverifikasi">Terverifikasi</option>
+                                <option value="diskualifikasi">Diskualifikasi</option>
+                              </select>
+                            ) : (
+                              <span
+                                className={`text-xs font-semibold ${
+                                  p.status === 'terverifikasi'
+                                    ? 'text-emerald-700'
+                                    : p.status === 'diskualifikasi'
+                                    ? 'text-red-600'
+                                    : 'text-amber-700'
+                                }`}
+                              >
+                                {p.status === 'terverifikasi'
+                                  ? 'Terverifikasi'
+                                  : p.status === 'diskualifikasi'
+                                  ? 'Diskualifikasi'
+                                  : 'Terdaftar'}
+                              </span>
+                            )}
+                          </td>
+                          {canVerifyStatus && (
+                            <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => void onDeleteParticipant(p.id)}
+                                className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
+                                title="Hapus peserta ini"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
                           )}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
+      )}
+
+      {/* Modal Konfirmasi Hapus Semua Data Siswa */}
+      {confirmDelete && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 space-y-4 shadow-lg">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5 text-red-600" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  {confirmDelete.mode === 'all'
+                    ? 'Hapus Semua Data Siswa?'
+                    : `Hapus Semua Siswa ${confirmDelete.madrasah.name}?`}
+                </h3>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  {confirmDelete.mode === 'all' ? (
+                    <>
+                      Seluruh <strong>{db.participants.length}</strong> data siswa/peserta dari semua
+                      lembaga beserta nilai juri, pertandingan, dan hasil kejuaraan akan dihapus
+                      permanen. Data 17 Lembaga MI dan akun pengguna tetap tersimpan.
+                    </>
+                  ) : (
+                    <>
+                      Seluruh <strong>{confirmDelete.count}</strong> data siswa/peserta dari{' '}
+                      <strong>{confirmDelete.madrasah.name}</strong> beserta nilai dan skor terkait
+                      akan dihapus permanen.
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={deletingAll}
+                onClick={() => setConfirmDelete(null)}
+                className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deletingAll}
+                onClick={async () => {
+                  setDeletingAll(true);
+                  setRecapFeedback(null);
+                  const targetMiId =
+                    confirmDelete.mode === 'madrasah' ? confirmDelete.madrasah.id : undefined;
+                  const err = await onDeleteAllParticipants(targetMiId);
+                  setDeletingAll(false);
+                  if (err) {
+                    setRecapFeedback({ type: 'err', text: err });
+                  } else {
+                    setRecapFeedback({
+                      type: 'ok',
+                      text:
+                        confirmDelete.mode === 'all'
+                          ? 'Seluruh data siswa berhasil dihapus.'
+                          : `Seluruh data siswa ${confirmDelete.madrasah.name} berhasil dihapus.`,
+                    });
+                  }
+                  setConfirmDelete(null);
+                }}
+                className="px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-slate-400 text-white rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                {deletingAll ? 'Menghapus...' : 'Ya, Hapus Semua'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

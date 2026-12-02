@@ -198,6 +198,14 @@ export default function App() {
     await apiRequest(`/api/participants/${participantId}`, 'DELETE');
   }
 
+  async function handleDeleteAllParticipants(madrasahId?: string): Promise<string | null> {
+    const url = madrasahId
+      ? `/api/participants?madrasahId=${encodeURIComponent(madrasahId)}`
+      : '/api/participants';
+    const res = await apiRequest(url, 'DELETE');
+    return res.ok ? null : res.error ?? 'Gagal menghapus semua data siswa.';
+  }
+
   async function handleRandomizeDraw(branchId: string, category: 'all' | CategoryGender) {
     await apiRequest('/api/participants/randomize-draw', 'POST', { branchId, category });
   }
@@ -552,6 +560,7 @@ export default function App() {
               onBatchRegister={handleBatchRegister}
               onUpdateParticipant={handleUpdateParticipant}
               onDeleteParticipant={handleDeleteParticipant}
+              onDeleteAllParticipants={handleDeleteAllParticipants}
               onCreateMadrasah={handleCreateMadrasah}
               onUpdateMadrasah={handleUpdateMadrasah}
             />
@@ -563,6 +572,8 @@ export default function App() {
               canViewFullRecaps={currentUser.role === 'admin' || currentUser.role === 'panitia'}
               canVerifyStatus={canVerifyParticipantStatus(currentUser.role)}
               onUpdateParticipant={handleUpdateParticipant}
+              onDeleteParticipant={handleDeleteParticipant}
+              onDeleteAllParticipants={handleDeleteAllParticipants}
               onRandomizeDraw={handleRandomizeDraw}
             />
           ) : safeActiveTab === 'judging' ? (
