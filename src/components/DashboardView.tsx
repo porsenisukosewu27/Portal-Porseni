@@ -49,7 +49,7 @@ const QUICK_TILES: QuickTileDef[] = [
     id: 'registration',
     title: 'Pendaftaran Kolektif',
     mobileTitle: 'Daftar Peserta',
-    desc: 'Input peserta MI maks. 3/cabang & cetak bukti.',
+    desc: 'Input form atau impor Excel (semua Cabor & Casen) & cetak bukti.',
     icon: UserPlus,
   },
   {
