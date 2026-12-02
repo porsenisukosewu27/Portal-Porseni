@@ -1,0 +1,10 @@
+node_modules/
+dist/
+build/
+data/
+.aistudio/
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store

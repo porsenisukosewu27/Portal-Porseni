@@ -1,0 +1,1296 @@
+{
+  "madrasahs": [
+    {
+      "id": "mi-falahiyah-sidodadi",
+      "nsm": "111235220145",
+      "name": "MI FALAHIYAH SIDODADI",
+      "npsn": "60718128",
+      "address": "Desa Sidodadi, Kec. Sukosewu, Kab. Bojonegoro",
+      "headmasterName": "Kepala MI Falahiyah Sidodadi",
+      "sportOfficialName": "Official Olahraga MI Falahiyah",
+      "sportOfficialPhone": "081234560001",
+      "artOfficialName": "Official Seni MI Falahiyah",
+      "artOfficialPhone": "081234560002"
+    },
+    {
+      "id": "mi-al-fatah-sumberejokidul",
+      "nsm": "111235220146",
+      "name": "MI AL FATAH SUMBEREJOKIDUL",
+      "npsn": "60718129",
+      "address": "Desa Sumberejokidul, Kec. Sukosewu, Kab. Bojonegoro",
+      "headmasterName": "Kepala MI Al Fatah Sumberejokidul",
+      "sportOfficialName": "Official Olahraga MI Al Fatah",
+      "sportOfficialPhone": "081234560003",
+      "artOfficialName": "Official Seni MI Al Fatah",
+      "artOfficialPhone": "081234560004"
+    },
+    {
+      "id": "mi-matlaul-islam-sukosewu",
+      "nsm": "111235220147",
+      "name": "MI MATLAUL ISLAM SUKOSEWU",
+      "npsn": "60718130",
+      "address": "Desa Sukosewu, Kec. Sukosewu, Kab. Bojonegoro",
+      "headmasterName": "Kepala MI Matlaul Islam Sukosewu",
+      "sportOfficialName": "Official Olahraga MI Matlaul Islam",
+      "sportOfficialPhone": "081234560005",
+      "artOfficialName": "Official Seni MI Matlaul Islam",
+      "artOfficialPhone": "081234560006"
+    },
+    {
+      "id": "mi-fathul-ulum-sukosewu",
+      "nsm": "111235220148",
+      "name": "MI FATHUL ULUM SUKOSEWU",
+      "npsn": "60718131",
+      "address": "Jl. Raya Sukosewu No. 170, Kec. Sukosewu, Kab. Bojonegoro",
+      "headmasterName": "Adib Masyhuri, S.Pd",
+      "sportOfficialName": "Ahmad Fauzi, S.Pd",
+      "sportOfficialPhone": "081234560007",
+      "artOfficialName": "Siti Aminah, S.Pd.I",
+      "artOfficialPhone": "081234560008"
+    },
+    {
+      "id": "mi-al-musthofa-klepek",
+      "nsm": "111235220149",
+      "name": "MI AL MUSTHOFA KLEPEK",
+      "npsn": "60718132",
+      "address": "Desa Klepek, Kec. Sukosewu, Kab. Bojonegoro",
+      "headmasterName": "Kepala MI Al Musthofa Klepek",
+      "sportOfficialName": "Official Olahraga MI Al Musthofa",
+      "sportOfficialPhone": "081234560009",
+      "artOfficialName": "Official Seni MI Al Musthofa",
+      "artOfficialPhone": "081234560010"
+    },
+    {
+      "id": "mi-muhammadiyah-10-klepek",
+      "nsm": "111235220150",
+      "name": "MI MUHAMMADIYAH 10 KLEPEK",
+      "npsn": "60718133",
+      "address": "Desa Klepek, Kec. Sukosewu, Kab. Bojonegoro",
+      "headmasterName": "Kepala MI Muhammadiyah 10 Klepek",
+      "sportOfficialName": "Official Olahraga MIM 10 Klepek",
+      "sportOfficialPhone": "081234560011",
+      "artOfficialName": "Official Seni MIM 10 Klepek",
+      "artOfficialPhone": "081234560012"
+    },
+    {
+      "id": "mi-fathul-ulum-kalicilik",
+      "nsm": "111235220151",
+      "name": "MI FATHUL ULUM KALICILIK",
+      "npsn": "60718134",
+      "address": "Desa Kalicilik, Kec. Sukosewu, Kab. Bojonegoro",
+      "headmasterName": "Kepala MI Fathul Ulum Kalicilik",
+      "sportOfficialName": "Official Olahraga MI Fathul Ulum Kalicilik",
+      "sportOfficialPhone": "081234560013",
+      "artOfficialName": "Official Seni MI Fathul Ulum Kalicilik",
+      "artOfficialPhone": "081234560014"
+    },
+    {
+      "id": "mi-muhammadiyah-13-duyungan",
+      "nsm": "111235220154",
+      "name": "MI MUHAMMADIYAH 13 DUYUNGAN",
+      "npsn": "60718135",
+      "address": "Desa Duyungan, Kec. Sukosewu, Kab. Bojonegoro",
+      "headmasterName": "Kepala MI Muhammadiyah 13 Duyungan",
+      "sportOfficialName": "Official Olahraga MIM 13 Duyungan",
+      "sportOfficialPhone": "081234560015",
+      "artOfficialName": "Official Seni MIM 13 Duyungan",
+      "artOfficialPhone": "081234560016"
+    },
+    {
+      "id": "mi-muhammadiyah-16-jumput",
+      "nsm": "111235220155",
+      "name": "MI MUHAMMADIYAH 16 JUMPUT",
+      "npsn": "60718136",
+      "address": "Desa Jumput, Kec. Sukosewu, Kab. Bojonegoro",
+      "headmasterName": "Kepala MI Muhammadiyah 16 Jumput",
+      "sportOfficialName": "Official Olahraga MIM 16 Jumput",
+      "sportOfficialPhone": "081234560017",
+      "artOfficialName": "Official Seni MIM 16 Jumput",
+      "artOfficialPhone": "081234560018"
+    },
+    {
+      "id": "mi-salafiyah-jumput",
+      "nsm": "111235220156",
+      "name": "MI SALAFIYAH JUMPUT",
+      "npsn": "60718137",
+      "address": "Desa Jumput, Kec. Sukosewu, Kab. Bojonegoro",
+      "headmasterName": "Kepala MI Salafiyah Jumput",
+      "sportOfficialName": "Official Olahraga MI Salafiyah Jumput",
+      "sportOfficialPhone": "081234560019",
+      "artOfficialName": "Official Seni MI Salafiyah Jumput",
+      "artOfficialPhone": "081234560020"
+    },
+    {
+      "id": "mi-miftahul-ulum-sitiaji",
+      "nsm": "111235220157",
+      "name": "MI MIFTAHUL ULUM SITIAJI",
+      "npsn": "60718138",
+      "address": "Desa Sitiaji, Kec. Sukosewu, Kab. Bojonegoro",
+      "headmasterName": "Kepala MI Miftahul Ulum Sitiaji",
+      "sportOfficialName": "Official Olahraga MI Miftahul Ulum Sitiaji",
+      "sportOfficialPhone": "081234560021",
+      "artOfficialName": "Official Seni MI Miftahul Ulum Sitiaji",
+      "artOfficialPhone": "081234560022"
+    },
+    {
+      "id": "mi-hidayatul-mubtadiin-tegalkodo",
+      "nsm": "111235220158",
+      "name": "MI HIDAYATUL MUBTADIIN TEGALKODO",
+      "npsn": "60718139",
+      "address": "Desa Tegalkodo, Kec. Sukosewu, Kab. Bojonegoro",
+      "headmasterName": "Kepala MI Hidayatul Mubtadiin Tegalkodo",
+      "sportOfficialName": "Official Olahraga MI Hidayatul Mubtadiin",
+      "sportOfficialPhone": "081234560023",
+      "artOfficialName": "Official Seni MI Hidayatul Mubtadiin",
+      "artOfficialPhone": "081234560024"
+    },
+    {
+      "id": "mi-darul-ulum-purwoasri",
+      "nsm": "111235220160",
+      "name": "MI DARUL ULUM PURWOASRI",
+      "npsn": "60718140",
+      "address": "Desa Purwoasri, Kec. Sukosewu, Kab. Bojonegoro",
+      "headmasterName": "Kepala MI Darul Ulum Purwoasri",
+      "sportOfficialName": "Official Olahraga MI Darul Ulum Purwoasri",
+      "sportOfficialPhone": "081234560025",
+      "artOfficialName": "Official Seni MI Darul Ulum Purwoasri",
+      "artOfficialPhone": "081234560026"
+    },
+    {
+      "id": "mi-fathul-ulum-sumberjokidul",
+      "nsm": "111235220161",
+      "name": "MI FATHUL ULUM SUMBERJOKIDUL",
+      "npsn": "60718141",
+      "address": "Desa Sumberjokidul, Kec. Sukosewu, Kab. Bojonegoro",
+      "headmasterName": "Kepala MI Fathul Ulum Sumberjokidul",
+      "sportOfficialName": "Official Olahraga MI Fathul Ulum Sumberjo",
+      "sportOfficialPhone": "081234560027",
+      "artOfficialName": "Official Seni MI Fathul Ulum Sumberjo",
+      "artOfficialPhone": "081234560028"
+    },
+    {
+      "id": "mi-walisongo-sumurpandan",
+      "nsm": "111235220208",
+      "name": "MI WALISONGO SUMURPANDAN",
+      "npsn": "60718142",
+      "address": "Desa Sumurpandan, Kec. Sukosewu, Kab. Bojonegoro",
+      "headmasterName": "Kepala MI Walisongo Sumurpandan",
+      "sportOfficialName": "Official Olahraga MI Walisongo",
+      "sportOfficialPhone": "081234560029",
+      "artOfficialName": "Official Seni MI Walisongo",
+      "artOfficialPhone": "081234560030"
+    },
+    {
+      "id": "mi-at-thoriqoh-sitiaji",
+      "nsm": "111235220237",
+      "name": "MI AT THORIQOH SITIAJI",
+      "npsn": "60718143",
+      "address": "Desa Sitiaji, Kec. Sukosewu, Kab. Bojonegoro",
+      "headmasterName": "Kepala MI At Thoriqoh Sitiaji",
+      "sportOfficialName": "Official Olahraga MI At Thoriqoh",
+      "sportOfficialPhone": "081234560031",
+      "artOfficialName": "Official Seni MI At Thoriqoh",
+      "artOfficialPhone": "081234560032"
+    },
+    {
+      "id": "mi-terpadu-nafisah-sidodadi",
+      "nsm": "111235220283",
+      "name": "MI TERPADU NAFISAH SIDODADI",
+      "npsn": "70034772",
+      "address": "Desa Sidodadi, Kec. Sukosewu, Kab. Bojonegoro",
+      "headmasterName": "Kepala MI Terpadu Nafisah Sidodadi",
+      "sportOfficialName": "Official Olahraga MIT Nafisah",
+      "sportOfficialPhone": "081234560033",
+      "artOfficialName": "Official Seni MIT Nafisah",
+      "artOfficialPhone": "081234560034"
+    }
+  ],
+  "participants": [
+    {
+      "id": "p-mtq-pa-1",
+      "bibNumber": "MTQ-PA-01",
+      "drawNumber": 1,
+      "madrasahId": "mi-fathul-ulum-sukosewu",
+      "branchId": "mtq",
+      "category": "putra",
+      "fullName": "Muhammad Farhan Al-Hafidz",
+      "nisn": "0154321001",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-04-12",
+      "grade": 5,
+      "heightCm": 142,
+      "weightKg": 35,
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-05T08:00:00Z"
+    },
+    {
+      "id": "p-mtq-pa-2",
+      "bibNumber": "MTQ-PA-02",
+      "drawNumber": 2,
+      "madrasahId": "mi-darul-ulum-purwoasri",
+      "branchId": "mtq",
+      "category": "putra",
+      "fullName": "Ahmad Zaki Mubarok",
+      "nisn": "0154321002",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-08-21",
+      "grade": 5,
+      "heightCm": 140,
+      "weightKg": 33,
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-05T08:15:00Z"
+    },
+    {
+      "id": "p-mtq-pa-3",
+      "bibNumber": "MTQ-PA-03",
+      "drawNumber": 3,
+      "madrasahId": "mi-matlaul-islam-sukosewu",
+      "branchId": "mtq",
+      "category": "putra",
+      "fullName": "Naufal Azka Ramadhan",
+      "nisn": "0154321003",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2016-01-19",
+      "grade": 4,
+      "heightCm": 136,
+      "weightKg": 31,
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-05T08:20:00Z"
+    },
+    {
+      "id": "p-mtq-pa-4",
+      "bibNumber": "MTQ-PA-04",
+      "drawNumber": 4,
+      "madrasahId": "mi-fathul-ulum-kalicilik",
+      "branchId": "mtq",
+      "category": "putra",
+      "fullName": "Rizky Maulana Yusuf",
+      "nisn": "0154321004",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-11-03",
+      "grade": 5,
+      "heightCm": 141,
+      "weightKg": 34,
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-05T08:30:00Z"
+    },
+    {
+      "id": "p-mtq-pa-5",
+      "bibNumber": "MTQ-PA-05",
+      "drawNumber": 5,
+      "madrasahId": "mi-miftahul-ulum-sitiaji",
+      "branchId": "mtq",
+      "category": "putra",
+      "fullName": "Bagus Setiawan",
+      "nisn": "0154321005",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-06-18",
+      "grade": 5,
+      "heightCm": 139,
+      "weightKg": 32,
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-05T08:35:00Z"
+    },
+    {
+      "id": "p-mtq-pa-6",
+      "bibNumber": "MTQ-PA-06",
+      "drawNumber": 6,
+      "madrasahId": "mi-al-fatah-sumberejokidul",
+      "branchId": "mtq",
+      "category": "putra",
+      "fullName": "Fadhil Hakim",
+      "nisn": "0154321006",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2016-03-09",
+      "grade": 4,
+      "heightCm": 135,
+      "weightKg": 30,
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-05T08:40:00Z"
+    },
+    {
+      "id": "p-mtq-pi-1",
+      "bibNumber": "MTQ-PI-01",
+      "drawNumber": 1,
+      "madrasahId": "mi-matlaul-islam-sukosewu",
+      "branchId": "mtq",
+      "category": "putri",
+      "fullName": "Aisyah Zahra Humaira",
+      "nisn": "0154321011",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-05-14",
+      "grade": 5,
+      "heightCm": 139,
+      "weightKg": 33,
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-05T09:00:00Z"
+    },
+    {
+      "id": "p-mtq-pi-2",
+      "bibNumber": "MTQ-PI-02",
+      "drawNumber": 2,
+      "madrasahId": "mi-fathul-ulum-sukosewu",
+      "branchId": "mtq",
+      "category": "putri",
+      "fullName": "Nadia Khairunnisa",
+      "nisn": "0154321012",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-07-29",
+      "grade": 5,
+      "heightCm": 138,
+      "weightKg": 32,
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-05T09:05:00Z"
+    },
+    {
+      "id": "p-mtq-pi-3",
+      "bibNumber": "MTQ-PI-03",
+      "drawNumber": 3,
+      "madrasahId": "mi-falahiyah-sidodadi",
+      "branchId": "mtq",
+      "category": "putri",
+      "fullName": "Siti Fatimah Az-Zahro",
+      "nisn": "0154321013",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-09-10",
+      "grade": 5,
+      "heightCm": 140,
+      "weightKg": 34,
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-05T09:10:00Z"
+    },
+    {
+      "id": "p-pil-pi-1",
+      "bibNumber": "PIL-PI-01",
+      "drawNumber": 1,
+      "madrasahId": "mi-fathul-ulum-sukosewu",
+      "branchId": "pildacil_id",
+      "category": "putri",
+      "fullName": "Nabila Putri Salsabila",
+      "nisn": "0154322001",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-03-11",
+      "grade": 5,
+      "heightCm": 138,
+      "weightKg": 31,
+      "selectedMaterial": "Santri Madrasah Saling Menyayangi: Wujudkan Madrasah yang Penuh Cinta dan Akhlak Mulia (KBC)",
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-06T08:00:00Z"
+    },
+    {
+      "id": "p-pil-pi-2",
+      "bibNumber": "PIL-PI-02",
+      "drawNumber": 2,
+      "madrasahId": "mi-fathul-ulum-kalicilik",
+      "branchId": "pildacil_id",
+      "category": "putri",
+      "fullName": "Khumairoh Azzahra",
+      "nisn": "0154322002",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-10-02",
+      "grade": 5,
+      "heightCm": 137,
+      "weightKg": 30,
+      "selectedMaterial": "Adab di Dunia Digital: Jari-Jariku, Tanggung Jawabku, Tak Lupa Waktu",
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-06T08:10:00Z"
+    },
+    {
+      "id": "p-pil-pi-3",
+      "bibNumber": "PIL-PI-03",
+      "drawNumber": 3,
+      "madrasahId": "mi-muhammadiyah-10-klepek",
+      "branchId": "pildacil_id",
+      "category": "putri",
+      "fullName": "Salma Rahmadani",
+      "nisn": "0154322003",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2016-02-14",
+      "grade": 4,
+      "heightCm": 134,
+      "weightKg": 29,
+      "selectedMaterial": "Pendidikan Madrasah Mewujudkan Islam yang Damai (Stop Bullying! Aku Anak Madrasah yang Saling Menyayangi)",
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-06T08:20:00Z"
+    },
+    {
+      "id": "p-lari-pa-1",
+      "bibNumber": "0101",
+      "drawNumber": 1,
+      "madrasahId": "mi-darul-ulum-purwoasri",
+      "branchId": "lari",
+      "category": "putra",
+      "fullName": "Dimas Aditya Pratama",
+      "nisn": "0154323001",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-02-20",
+      "grade": 5,
+      "heightCm": 145,
+      "weightKg": 37,
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-07T08:00:00Z"
+    },
+    {
+      "id": "p-lari-pa-2",
+      "bibNumber": "0102",
+      "drawNumber": 2,
+      "madrasahId": "mi-fathul-ulum-sukosewu",
+      "branchId": "lari",
+      "category": "putra",
+      "fullName": "Rafa Alvino",
+      "nisn": "0154323002",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-07-07",
+      "grade": 5,
+      "heightCm": 144,
+      "weightKg": 36,
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-07T08:10:00Z"
+    },
+    {
+      "id": "p-lari-pa-3",
+      "bibNumber": "0103",
+      "drawNumber": 3,
+      "madrasahId": "mi-muhammadiyah-13-duyungan",
+      "branchId": "lari",
+      "category": "putra",
+      "fullName": "Bintang Saputra",
+      "nisn": "0154323003",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-05-25",
+      "grade": 5,
+      "heightCm": 143,
+      "weightKg": 35,
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-07T08:15:00Z"
+    },
+    {
+      "id": "p-lari-pa-4",
+      "bibNumber": "0104",
+      "drawNumber": 4,
+      "madrasahId": "mi-matlaul-islam-sukosewu",
+      "branchId": "lari",
+      "category": "putra",
+      "fullName": "Fajar Nur Hidayat",
+      "nisn": "0154323004",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-12-01",
+      "grade": 5,
+      "heightCm": 141,
+      "weightKg": 34,
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-07T08:20:00Z"
+    },
+    {
+      "id": "p-bt-pa-1",
+      "bibNumber": "BT-PA-01",
+      "madrasahId": "mi-fathul-ulum-sukosewu",
+      "branchId": "bulutangkis",
+      "category": "putra",
+      "fullName": "Galang Ramadhan",
+      "nisn": "0154324001",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-06-15",
+      "grade": 5,
+      "heightCm": 142,
+      "weightKg": 35,
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-08T08:00:00Z"
+    },
+    {
+      "id": "p-bt-pa-2",
+      "bibNumber": "BT-PA-02",
+      "madrasahId": "mi-matlaul-islam-sukosewu",
+      "branchId": "bulutangkis",
+      "category": "putra",
+      "fullName": "Akmal Hidayatullah",
+      "nisn": "0154324002",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-08-08",
+      "grade": 5,
+      "heightCm": 140,
+      "weightKg": 34,
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-08T08:05:00Z"
+    },
+    {
+      "id": "p-bt-pa-3",
+      "bibNumber": "BT-PA-03",
+      "madrasahId": "mi-at-thoriqoh-sitiaji",
+      "branchId": "bulutangkis",
+      "category": "putra",
+      "fullName": "Arjun Putra Pratama",
+      "nisn": "0154324003",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-09-17",
+      "grade": 5,
+      "heightCm": 141,
+      "weightKg": 33,
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-08T08:10:00Z"
+    },
+    {
+      "id": "p-bt-pa-4",
+      "bibNumber": "BT-PA-04",
+      "madrasahId": "mi-darul-ulum-purwoasri",
+      "branchId": "bulutangkis",
+      "category": "putra",
+      "fullName": "Ilham Bachtiar",
+      "nisn": "0154324004",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-11-22",
+      "grade": 5,
+      "heightCm": 143,
+      "weightKg": 36,
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-08T08:15:00Z"
+    },
+    {
+      "id": "p-fut-pa-1",
+      "bibNumber": "FUT-01",
+      "madrasahId": "mi-fathul-ulum-sukosewu",
+      "branchId": "futsal",
+      "category": "putra",
+      "fullName": "Tim Futsal MI Fathul Ulum Sukosewu",
+      "nisn": "0154325001",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-04-01",
+      "grade": 5,
+      "heightCm": 143,
+      "weightKg": 36,
+      "teamMembers": [
+        "Rafi",
+        "Zidan",
+        "Farel",
+        "Dani",
+        "Aldi",
+        "Kevin",
+        "Hafiz",
+        "Reza"
+      ],
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-09T08:00:00Z"
+    },
+    {
+      "id": "p-fut-pa-2",
+      "bibNumber": "FUT-02",
+      "madrasahId": "mi-hidayatul-mubtadiin-tegalkodo",
+      "branchId": "futsal",
+      "category": "putra",
+      "fullName": "Tim Futsal MI Hidayatul Mubtadiin",
+      "nisn": "0154325002",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-05-10",
+      "grade": 5,
+      "heightCm": 142,
+      "weightKg": 35,
+      "teamMembers": [
+        "Bayu",
+        "Eko",
+        "Teguh",
+        "Fikri",
+        "Rian",
+        "Sandi",
+        "Taufik",
+        "Yusuf"
+      ],
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-09T08:05:00Z"
+    },
+    {
+      "id": "p-fut-pa-3",
+      "bibNumber": "FUT-03",
+      "madrasahId": "mi-salafiyah-jumput",
+      "branchId": "futsal",
+      "category": "putra",
+      "fullName": "Tim Futsal MI Salafiyah Jumput",
+      "nisn": "0154325003",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-06-12",
+      "grade": 5,
+      "heightCm": 141,
+      "weightKg": 34,
+      "teamMembers": [
+        "Wildan",
+        "Reno",
+        "Aziz",
+        "Faris",
+        "Nizar",
+        "Iqbal",
+        "Haikal",
+        "Dika"
+      ],
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-09T08:10:00Z"
+    },
+    {
+      "id": "p-fut-pa-4",
+      "bibNumber": "FUT-04",
+      "madrasahId": "mi-falahiyah-sidodadi",
+      "branchId": "futsal",
+      "category": "putra",
+      "fullName": "Tim Futsal MI Falahiyah Sidodadi",
+      "nisn": "0154325004",
+      "birthPlace": "Bojonegoro",
+      "birthDate": "2015-08-19",
+      "grade": 5,
+      "heightCm": 140,
+      "weightKg": 35,
+      "teamMembers": [
+        "Arif",
+        "Rizki",
+        "Surya",
+        "Bima",
+        "Yoga",
+        "Adit",
+        "Nanda",
+        "Putra"
+      ],
+      "verifiedDocs": {
+        "akte": true,
+        "nisnCard": true,
+        "suratAktif": true
+      },
+      "status": "terverifikasi",
+      "createdAt": "2027-01-09T08:15:00Z"
+    }
+  ],
+  "scores": {
+    "p-mtq-pa-1": {
+      "participantId": "p-mtq-pa-1",
+      "branchId": "mtq",
+      "category": "putra",
+      "jury1": {
+        "lagu_suara": 92,
+        "tajwid": 90,
+        "makhorijul_huruf": 89,
+        "adab_kesopanan": 94
+      },
+      "jury2": {
+        "lagu_suara": 91,
+        "tajwid": 92,
+        "makhorijul_huruf": 90,
+        "adab_kesopanan": 93
+      }
+    },
+    "p-mtq-pa-2": {
+      "participantId": "p-mtq-pa-2",
+      "branchId": "mtq",
+      "category": "putra",
+      "jury1": {
+        "lagu_suara": 88,
+        "tajwid": 91,
+        "makhorijul_huruf": 88,
+        "adab_kesopanan": 90
+      },
+      "jury2": {
+        "lagu_suara": 89,
+        "tajwid": 90,
+        "makhorijul_huruf": 89,
+        "adab_kesopanan": 91
+      }
+    },
+    "p-mtq-pa-3": {
+      "participantId": "p-mtq-pa-3",
+      "branchId": "mtq",
+      "category": "putra",
+      "jury1": {
+        "lagu_suara": 86,
+        "tajwid": 87,
+        "makhorijul_huruf": 85,
+        "adab_kesopanan": 89
+      },
+      "jury2": {
+        "lagu_suara": 87,
+        "tajwid": 88,
+        "makhorijul_huruf": 86,
+        "adab_kesopanan": 88
+      }
+    },
+    "p-mtq-pa-4": {
+      "participantId": "p-mtq-pa-4",
+      "branchId": "mtq",
+      "category": "putra",
+      "jury1": {
+        "lagu_suara": 84,
+        "tajwid": 85,
+        "makhorijul_huruf": 83,
+        "adab_kesopanan": 87
+      },
+      "jury2": {
+        "lagu_suara": 85,
+        "tajwid": 84,
+        "makhorijul_huruf": 84,
+        "adab_kesopanan": 86
+      }
+    },
+    "p-mtq-pa-5": {
+      "participantId": "p-mtq-pa-5",
+      "branchId": "mtq",
+      "category": "putra",
+      "jury1": {
+        "lagu_suara": 82,
+        "tajwid": 83,
+        "makhorijul_huruf": 82,
+        "adab_kesopanan": 85
+      },
+      "jury2": {
+        "lagu_suara": 81,
+        "tajwid": 84,
+        "makhorijul_huruf": 81,
+        "adab_kesopanan": 86
+      }
+    },
+    "p-mtq-pa-6": {
+      "participantId": "p-mtq-pa-6",
+      "branchId": "mtq",
+      "category": "putra",
+      "jury1": {
+        "lagu_suara": 80,
+        "tajwid": 81,
+        "makhorijul_huruf": 80,
+        "adab_kesopanan": 84
+      },
+      "jury2": {
+        "lagu_suara": 80,
+        "tajwid": 80,
+        "makhorijul_huruf": 81,
+        "adab_kesopanan": 83
+      }
+    },
+    "p-mtq-pi-1": {
+      "participantId": "p-mtq-pi-1",
+      "branchId": "mtq",
+      "category": "putri",
+      "jury1": {
+        "lagu_suara": 93,
+        "tajwid": 91,
+        "makhorijul_huruf": 90,
+        "adab_kesopanan": 95
+      },
+      "jury2": {
+        "lagu_suara": 92,
+        "tajwid": 92,
+        "makhorijul_huruf": 91,
+        "adab_kesopanan": 94
+      }
+    },
+    "p-mtq-pi-2": {
+      "participantId": "p-mtq-pi-2",
+      "branchId": "mtq",
+      "category": "putri",
+      "jury1": {
+        "lagu_suara": 90,
+        "tajwid": 89,
+        "makhorijul_huruf": 88,
+        "adab_kesopanan": 92
+      },
+      "jury2": {
+        "lagu_suara": 89,
+        "tajwid": 90,
+        "makhorijul_huruf": 89,
+        "adab_kesopanan": 91
+      }
+    },
+    "p-mtq-pi-3": {
+      "participantId": "p-mtq-pi-3",
+      "branchId": "mtq",
+      "category": "putri",
+      "jury1": {
+        "lagu_suara": 87,
+        "tajwid": 86,
+        "makhorijul_huruf": 85,
+        "adab_kesopanan": 90
+      },
+      "jury2": {
+        "lagu_suara": 86,
+        "tajwid": 87,
+        "makhorijul_huruf": 86,
+        "adab_kesopanan": 89
+      }
+    },
+    "p-pil-pi-1": {
+      "participantId": "p-pil-pi-1",
+      "branchId": "pildacil_id",
+      "category": "putri",
+      "jury1": {
+        "kesesuaian_tema": 90,
+        "penguasaan_materi": 92,
+        "penampilan": 89,
+        "vokal_intonasi": 91,
+        "keserasian": 93
+      },
+      "jury2": {
+        "kesesuaian_tema": 91,
+        "penguasaan_materi": 91,
+        "penampilan": 90,
+        "vokal_intonasi": 90,
+        "keserasian": 92
+      }
+    },
+    "p-pil-pi-2": {
+      "participantId": "p-pil-pi-2",
+      "branchId": "pildacil_id",
+      "category": "putri",
+      "jury1": {
+        "kesesuaian_tema": 88,
+        "penguasaan_materi": 89,
+        "penampilan": 87,
+        "vokal_intonasi": 88,
+        "keserasian": 90
+      },
+      "jury2": {
+        "kesesuaian_tema": 87,
+        "penguasaan_materi": 88,
+        "penampilan": 88,
+        "vokal_intonasi": 89,
+        "keserasian": 89
+      }
+    },
+    "p-pil-pi-3": {
+      "participantId": "p-pil-pi-3",
+      "branchId": "pildacil_id",
+      "category": "putri",
+      "jury1": {
+        "kesesuaian_tema": 85,
+        "penguasaan_materi": 86,
+        "penampilan": 86,
+        "vokal_intonasi": 85,
+        "keserasian": 88
+      },
+      "jury2": {
+        "kesesuaian_tema": 86,
+        "penguasaan_materi": 85,
+        "penampilan": 85,
+        "vokal_intonasi": 86,
+        "keserasian": 87
+      }
+    },
+    "p-lari-pa-1": {
+      "participantId": "p-lari-pa-1",
+      "branchId": "lari",
+      "category": "putra",
+      "jury1": {},
+      "jury2": {},
+      "timeSeconds": 11.42,
+      "heatNumber": 1,
+      "laneNumber": 4
+    },
+    "p-lari-pa-2": {
+      "participantId": "p-lari-pa-2",
+      "branchId": "lari",
+      "category": "putra",
+      "jury1": {},
+      "jury2": {},
+      "timeSeconds": 11.68,
+      "heatNumber": 1,
+      "laneNumber": 5
+    },
+    "p-lari-pa-3": {
+      "participantId": "p-lari-pa-3",
+      "branchId": "lari",
+      "category": "putra",
+      "jury1": {},
+      "jury2": {},
+      "timeSeconds": 11.95,
+      "heatNumber": 1,
+      "laneNumber": 3
+    },
+    "p-lari-pa-4": {
+      "participantId": "p-lari-pa-4",
+      "branchId": "lari",
+      "category": "putra",
+      "jury1": {},
+      "jury2": {},
+      "timeSeconds": 12.24,
+      "heatNumber": 1,
+      "laneNumber": 6
+    }
+  },
+  "matches": [
+    {
+      "id": "m-1796213504379-sf1",
+      "branchId": "bulutangkis",
+      "category": "putra",
+      "round": "Semifinal",
+      "roundOrder": 3,
+      "matchNumber": 1,
+      "participantAId": "p-bt-pa-4",
+      "participantBId": "p-bt-pa-1",
+      "scoreA": 0,
+      "scoreB": 0,
+      "setScores": [
+        {
+          "a": 0,
+          "b": 0
+        }
+      ],
+      "penaltyA": 0,
+      "penaltyB": 0,
+      "foulsA": 0,
+      "foulsB": 0,
+      "yellowCardsA": 0,
+      "redCardsA": 0,
+      "yellowCardsB": 0,
+      "redCardsB": 0,
+      "winnerId": null,
+      "isDraw": false,
+      "isWO": false,
+      "status": "terjadwal",
+      "court": "Lapangan Plesungan 1"
+    },
+    {
+      "id": "m-1796213504379-sf2",
+      "branchId": "bulutangkis",
+      "category": "putra",
+      "round": "Semifinal",
+      "roundOrder": 3,
+      "matchNumber": 2,
+      "participantAId": "p-bt-pa-2",
+      "participantBId": "p-bt-pa-3",
+      "scoreA": 0,
+      "scoreB": 0,
+      "setScores": [
+        {
+          "a": 0,
+          "b": 0
+        }
+      ],
+      "penaltyA": 0,
+      "penaltyB": 0,
+      "foulsA": 0,
+      "foulsB": 0,
+      "yellowCardsA": 0,
+      "redCardsA": 0,
+      "yellowCardsB": 0,
+      "redCardsB": 0,
+      "winnerId": null,
+      "isDraw": false,
+      "isWO": false,
+      "status": "terjadwal",
+      "court": "Lapangan Plesungan 2"
+    },
+    {
+      "id": "m-1796213504379-fin",
+      "branchId": "bulutangkis",
+      "category": "putra",
+      "round": "Final",
+      "roundOrder": 4,
+      "matchNumber": 3,
+      "participantAId": null,
+      "participantBId": null,
+      "scoreA": 0,
+      "scoreB": 0,
+      "setScores": [
+        {
+          "a": 0,
+          "b": 0
+        }
+      ],
+      "penaltyA": 0,
+      "penaltyB": 0,
+      "foulsA": 0,
+      "foulsB": 0,
+      "yellowCardsA": 0,
+      "redCardsA": 0,
+      "yellowCardsB": 0,
+      "redCardsB": 0,
+      "winnerId": null,
+      "isDraw": false,
+      "isWO": false,
+      "status": "terjadwal",
+      "court": "Lapangan Plesungan Utama"
+    },
+    {
+      "id": "m-1796213521908-sf1",
+      "branchId": "futsal",
+      "category": "putra",
+      "round": "Semifinal",
+      "roundOrder": 3,
+      "matchNumber": 1,
+      "participantAId": "p-fut-pa-4",
+      "participantBId": "p-fut-pa-3",
+      "scoreA": 0,
+      "scoreB": 0,
+      "setScores": [],
+      "penaltyA": 0,
+      "penaltyB": 0,
+      "foulsA": 0,
+      "foulsB": 0,
+      "yellowCardsA": 0,
+      "redCardsA": 0,
+      "yellowCardsB": 0,
+      "redCardsB": 0,
+      "winnerId": null,
+      "isDraw": false,
+      "isWO": false,
+      "status": "terjadwal",
+      "court": "Lapangan Futsal 1"
+    },
+    {
+      "id": "m-1796213521908-sf2",
+      "branchId": "futsal",
+      "category": "putra",
+      "round": "Semifinal",
+      "roundOrder": 3,
+      "matchNumber": 2,
+      "participantAId": "p-fut-pa-2",
+      "participantBId": "p-fut-pa-1",
+      "scoreA": 0,
+      "scoreB": 0,
+      "setScores": [],
+      "penaltyA": 0,
+      "penaltyB": 0,
+      "foulsA": 0,
+      "foulsB": 0,
+      "yellowCardsA": 0,
+      "redCardsA": 0,
+      "yellowCardsB": 0,
+      "redCardsB": 0,
+      "winnerId": null,
+      "isDraw": false,
+      "isWO": false,
+      "status": "terjadwal",
+      "court": "Lapangan Futsal 2"
+    },
+    {
+      "id": "m-1796213521908-fin",
+      "branchId": "futsal",
+      "category": "putra",
+      "round": "Final",
+      "roundOrder": 4,
+      "matchNumber": 3,
+      "participantAId": null,
+      "participantBId": null,
+      "scoreA": 0,
+      "scoreB": 0,
+      "setScores": [],
+      "penaltyA": 0,
+      "penaltyB": 0,
+      "foulsA": 0,
+      "foulsB": 0,
+      "yellowCardsA": 0,
+      "redCardsA": 0,
+      "yellowCardsB": 0,
+      "redCardsB": 0,
+      "winnerId": null,
+      "isDraw": false,
+      "isWO": false,
+      "status": "terjadwal",
+      "court": "Lapangan Futsal Utama"
+    }
+  ],
+  "beritaAcara": {
+    "mtq:putra": {
+      "key": "mtq:putra",
+      "branchId": "mtq",
+      "category": "putra",
+      "dayName": "Kamis",
+      "dateText": "28 Januari 2027",
+      "timeText": "08.00 – 12.00 WIB",
+      "venue": "MI Fathul Ulum Sukosewu",
+      "coordinatorName": "Siti Aminah, S.Pd.I",
+      "jury1Name": "Ust. H. Miftahul Ulum, S.Q",
+      "jury2Name": "Ust. Abdul Aziz, S.Pd.I"
+    },
+    "futsal:putra": {
+      "key": "futsal:putra",
+      "branchId": "futsal",
+      "category": "putra",
+      "dayName": "Rabu",
+      "dateText": "27 Januari 2027",
+      "timeText": "08.00 – 15.00 WIB",
+      "venue": "Lapangan Futsal Sukosewu",
+      "coordinatorName": "Ahmad Fauzi, S.Pd",
+      "jury1Name": "Wasit AFKAB Bojonegoro I",
+      "jury2Name": "Wasit AFKAB Bojonegoro II"
+    }
+  },
+  "skConfig": {
+    "skNumber": "018/SK/KKMI-SKS/I/2027",
+    "skDateText": "30 Januari 2027",
+    "place": "Sukosewu",
+    "kkmiChairName": "Adib Masyhuri, S.Pd",
+    "kkmiChairNip": "197504122005011003",
+    "kkgChairName": "Ahmad Zainuddin, S.Pd.I",
+    "secretaryName": "M. Sholihuddin, S.Pd",
+    "eventDates": "26 – 30 Januari 2027"
+  },
+  "certSettings": {
+    "peserta": {
+      "designStyle": "peserta_ribbon",
+      "showKemenagLogo": true,
+      "kemenagLine1": "KEMENTERIAN AGAMA REPUBLIK INDONESIA",
+      "kemenagLine2": "KELOMPOK KERJA MADRASAH IBTIDAIYAH (KKMI)",
+      "kemenagLine3": "KECAMATAN SUKOSEWU KABUPATEN BOJONEGORO",
+      "titleText": "Piagam Penghargaan",
+      "subtitleText": "",
+      "showCertNumber": true,
+      "certNumberPrefix": "E-SERT/PORSENI-SKS/I/2027",
+      "givenToLabel": "DIBERIKAN KEPADA",
+      "asLabel": "Sebagai",
+      "eventHeadline": "PORSENI MI KECAMATAN SUKOSEWU TAHUN 2027",
+      "bodyParagraph": "yang dilaksanakan oleh Kelompok Kerja Madrasah Ibtidaiyah (KKMI) Kecamatan Sukosewu Kabupaten Bojonegoro mulai tanggal 26 s/d 30 Januari 2027 di Pusat Kecamatan Sukosewu.",
+      "closingParagraph": "Semoga pengalaman dan ilmu yang diperoleh dapat bermanfaat bagi diri sendiri, nusa, bangsa dan agama.",
+      "datePlaceText": "Sukosewu, 30 Januari 2027",
+      "signerRole": "Ketua KKMI Kecamatan Sukosewu",
+      "signerName": "Adib Masyhuri, S.Pd",
+      "signerNip": "",
+      "showSecondSigner": false,
+      "secondSignerRole": "Ketua Panitia Pelaksana (KKG MI)",
+      "secondSignerName": "Ahmad Zainuddin, S.Pd.I",
+      "logoDataUrl": "/assets/aistudio/PORSENI_MI__4__8607435d.png",
+      "logoSizePx": 88,
+      "signatureMode": "builtin",
+      "signatureScale": 100,
+      "stampMode": "builtin",
+      "stampOpacity": 88,
+      "accentColor": "#14532d"
+    },
+    "juara": {
+      "designStyle": "juara_geometric",
+      "showKemenagLogo": false,
+      "kemenagLine1": "KEMENTERIAN AGAMA REPUBLIK INDONESIA",
+      "kemenagLine2": "KELOMPOK KERJA MADRASAH IBTIDAIYAH (KKMI)",
+      "kemenagLine3": "KECAMATAN SUKOSEWU KABUPATEN BOJONEGORO",
+      "titleText": "SERTIFIKAT",
+      "subtitleText": "PENGHARGAAN",
+      "showCertNumber": true,
+      "certNumberPrefix": "PIAGAM-JUARA/PORSENI-SKS/I/2027",
+      "givenToLabel": "diberikan kepada :",
+      "asLabel": "Sebagai",
+      "eventHeadline": "PORSENI MI KECAMATAN SUKOSEWU TAHUN 2027",
+      "bodyParagraph": "Pekan Olah Raga dan Seni jenjang Madrasah Ibtidaiyah Kecamatan Sukosewu yang diselenggarakan pada Tanggal 26 s.d 30 Januari 2027 di Pusat Kecamatan Sukosewu (MI Fathul Ulum Sukosewu).",
+      "closingParagraph": "Semoga pengalaman dan ilmu yang diperoleh dapat bermanfaat untuk diri sendiri, nusa, bangsa dan agama.",
+      "datePlaceText": "Sukosewu, 30 Januari 2027",
+      "signerRole": "Ketua KKMI Sukosewu",
+      "signerName": "Adib Masyhuri, S.Pd",
+      "signerNip": "",
+      "showSecondSigner": false,
+      "secondSignerRole": "Ketua Panitia Pelaksana (KKG MI)",
+      "secondSignerName": "Ahmad Zainuddin, S.Pd.I",
+      "logoDataUrl": "/assets/aistudio/PORSENI_MI__4__8607435d.png",
+      "logoSizePx": 108,
+      "signatureMode": "builtin",
+      "signatureScale": 100,
+      "stampMode": "builtin",
+      "stampOpacity": 88,
+      "accentColor": "#114b3c"
+    }
+  }
+}

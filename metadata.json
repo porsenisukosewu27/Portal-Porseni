@@ -1,0 +1,8 @@
+{
+  "name": "Remix Manajemen Porseni MI Kecamatan Sukosewu 2027",
+  "description": "Aplikasi Manajemen Pekan Olahraga dan Seni (PORSENI) Madrasah Ibtidaiyah Kecamatan Sukosewu Tahun 2027: pendaftaran kolektif, rekap peserta, penilaian 2 juri, skor pertandingan, juara umum, berita acara, SK hasil, dan cetak e-sertifikat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

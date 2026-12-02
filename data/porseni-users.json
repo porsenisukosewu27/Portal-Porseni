@@ -1,0 +1,371 @@
+[
+  {
+    "id": "usr-mi-mi-falahiyah-sidodadi",
+    "username": "111235220145",
+    "fullName": "Operator MI FALAHIYAH SIDODADI",
+    "role": "lembaga",
+    "madrasahId": "mi-falahiyah-sidodadi",
+    "status": "active",
+    "passwordHash": "8741dad2efa9a0f8adeb17d969b91e54:faf1c8368ae9cda58f1f7e21085aac6ffa7f7aa295dbdc985843b34a4ba1f1e7e371ee9acd54836af3254ef7231306761b65f35cad76fcebcbf117e08e68ed32",
+    "createdAt": "2026-12-02T01:59:48.898Z"
+  },
+  {
+    "id": "usr-mi-mi-al-fatah-sumberejokidul",
+    "username": "111235220146",
+    "fullName": "Operator MI AL FATAH SUMBEREJOKIDUL",
+    "role": "lembaga",
+    "madrasahId": "mi-al-fatah-sumberejokidul",
+    "status": "active",
+    "passwordHash": "ad8c47c59cdeae9f573dc2d7000ce672:9860c48e9a01af3acbcc69dc327deec21eb3e10bce609f709bc895e2ec2fffd4eae0c37416e0a331ae5f75696c08cf8b8fcf92cf201a34ca665a430fe5f7acdf",
+    "createdAt": "2026-12-02T01:59:48.976Z"
+  },
+  {
+    "id": "usr-mi-mi-matlaul-islam-sukosewu",
+    "username": "111235220147",
+    "fullName": "Operator MI MATLAUL ISLAM SUKOSEWU",
+    "role": "lembaga",
+    "madrasahId": "mi-matlaul-islam-sukosewu",
+    "status": "active",
+    "passwordHash": "747c2acb073d7d98b8a262b64a67b2c6:e61ad9085419c37288d8797ecedf10beff8964f4aeb5d0f816367a3043e2d49fd52591c56fbb0328b6f6a7752a0f78208870874294794ca5084cab76a2a8580a",
+    "createdAt": "2026-12-02T01:59:49.020Z"
+  },
+  {
+    "id": "usr-mi-mi-fathul-ulum-sukosewu",
+    "username": "111235220148",
+    "fullName": "Operator MI FATHUL ULUM SUKOSEWU",
+    "role": "lembaga",
+    "madrasahId": "mi-fathul-ulum-sukosewu",
+    "status": "active",
+    "passwordHash": "b47ae363855daa3a0a26a240ada2446b:04f0484d5d04d0f51986c44e217a3ac503a119d4f7ff9306cd4987b2dd9991bae14011d136cca66016c4fd619f947088a45e462f591fef6f1c258850c27625c8",
+    "createdAt": "2026-12-02T01:59:49.065Z"
+  },
+  {
+    "id": "usr-mi-mi-al-musthofa-klepek",
+    "username": "111235220149",
+    "fullName": "Operator MI AL MUSTHOFA KLEPEK",
+    "role": "lembaga",
+    "madrasahId": "mi-al-musthofa-klepek",
+    "status": "active",
+    "passwordHash": "6d8c69b82aeda06f992978b7d75e3bae:279d1f0511d91683a6ed4173930393651ed4223eeec4ba73abff9b57fe3dac87126f9905127ee7433f2f059c75d0b3fcba1c690688519c8898c169f8c6c18bb0",
+    "createdAt": "2026-12-02T01:59:49.142Z"
+  },
+  {
+    "id": "usr-mi-mi-muhammadiyah-10-klepek",
+    "username": "111235220150",
+    "fullName": "Operator MI MUHAMMADIYAH 10 KLEPEK",
+    "role": "lembaga",
+    "madrasahId": "mi-muhammadiyah-10-klepek",
+    "status": "active",
+    "passwordHash": "97f4bff1cae8a83bf7a39153fc5ac2c0:82b494bce52f9cd4729bad4a2e9bc5c02e2ac97121328abc41b33746fa5e3c32bd643e1a8a2ecf39ddf2f9ae18d23926ab26fa2cbdb8e4bee11208fffd547e96",
+    "createdAt": "2026-12-02T01:59:49.194Z"
+  },
+  {
+    "id": "usr-mi-mi-fathul-ulum-kalicilik",
+    "username": "111235220151",
+    "fullName": "Operator MI FATHUL ULUM KALICILIK",
+    "role": "lembaga",
+    "madrasahId": "mi-fathul-ulum-kalicilik",
+    "status": "active",
+    "passwordHash": "f6d8523825784e35e973f2a84c8f9d61:ee6eb89da4ea07cff6d09b6483dd14f43f2708e92145cc77a98e12eb5f0c79fdf6a791a0f94f11ab27bf227318d183b41b20a1e32f129be97ff7ae728b8168c3",
+    "createdAt": "2026-12-02T01:59:49.243Z"
+  },
+  {
+    "id": "usr-mi-mi-muhammadiyah-13-duyungan",
+    "username": "111235220154",
+    "fullName": "Operator MI MUHAMMADIYAH 13 DUYUNGAN",
+    "role": "lembaga",
+    "madrasahId": "mi-muhammadiyah-13-duyungan",
+    "status": "active",
+    "passwordHash": "9f0e478dfe35bcea0feceaff77df24cd:93975a1831b6a1e3e4a3c4bb78cb2eae565486b7096bd00de8d0c0590a913693e1c8f295e4ebeab4c27fcf6f2a4362f1da0e473d49a8603a3134c5f3b5180dd9",
+    "createdAt": "2026-12-02T01:59:49.294Z"
+  },
+  {
+    "id": "usr-mi-mi-muhammadiyah-16-jumput",
+    "username": "111235220155",
+    "fullName": "Operator MI MUHAMMADIYAH 16 JUMPUT",
+    "role": "lembaga",
+    "madrasahId": "mi-muhammadiyah-16-jumput",
+    "status": "active",
+    "passwordHash": "987306a34574aba25dd5c96a3675a4d0:43f499d42de9dffbe8585bf73a246156b8995b3b2b883f5182eea23a0adbcda19e566b9e7d6c8e53d49f5972fd36e9242125a5398a1fcc4d515476c4217c9759",
+    "createdAt": "2026-12-02T01:59:49.342Z"
+  },
+  {
+    "id": "usr-mi-mi-salafiyah-jumput",
+    "username": "111235220156",
+    "fullName": "Operator MI SALAFIYAH JUMPUT",
+    "role": "lembaga",
+    "madrasahId": "mi-salafiyah-jumput",
+    "status": "active",
+    "passwordHash": "363832e258e2d228b0302cf6005f6aeb:ce4d8524aea404844eadaaf3f880302b267278e9ba8fd768d4625e1f08401127822b0263cd88dc3a543a34cd582671c3eedacc4e3d3c477ca4de0585c71d3ad3",
+    "createdAt": "2026-12-02T01:59:49.390Z"
+  },
+  {
+    "id": "usr-mi-mi-miftahul-ulum-sitiaji",
+    "username": "111235220157",
+    "fullName": "Operator MI MIFTAHUL ULUM SITIAJI",
+    "role": "lembaga",
+    "madrasahId": "mi-miftahul-ulum-sitiaji",
+    "status": "active",
+    "passwordHash": "cc7a0fa2dd4108cffcafa47e2c325460:603f9708491265b9d6b9664e980aa5c21caa3ed740bab446d86ec0b09a5123faa2d9d5bcbba7e67149cd1019e0efbcf99bc3b3b84aecd45b215d03d945fe8231",
+    "createdAt": "2026-12-02T01:59:49.435Z"
+  },
+  {
+    "id": "usr-mi-mi-hidayatul-mubtadiin-tegalkodo",
+    "username": "111235220158",
+    "fullName": "Operator MI HIDAYATUL MUBTADIIN TEGALKODO",
+    "role": "lembaga",
+    "madrasahId": "mi-hidayatul-mubtadiin-tegalkodo",
+    "status": "active",
+    "passwordHash": "ae429d0a3c8665fd0a95185f40d7a3b9:6d04cd09a671a698db2a44249d0f88a602fe395a4a2464873bef584e5f68cd5671ea84c77d81c02858372fd84b1d23478b836f883ee789a4364c6b73cd322192",
+    "createdAt": "2026-12-02T01:59:49.483Z"
+  },
+  {
+    "id": "usr-mi-mi-darul-ulum-purwoasri",
+    "username": "111235220160",
+    "fullName": "Operator MI DARUL ULUM PURWOASRI",
+    "role": "lembaga",
+    "madrasahId": "mi-darul-ulum-purwoasri",
+    "status": "active",
+    "passwordHash": "52953a4c11392dd87355ab814e5af594:f654c0cbb0d1e78a0cf6a6abbed9faa82c45415fe7e88e5c20fcaee0e9b675c8169f706f303a1ad689e68d45f6d3266eaa6dc821526a7338b6871256b4177f52",
+    "createdAt": "2026-12-02T01:59:49.526Z"
+  },
+  {
+    "id": "usr-mi-mi-fathul-ulum-sumberjokidul",
+    "username": "111235220161",
+    "fullName": "Operator MI FATHUL ULUM SUMBERJOKIDUL",
+    "role": "lembaga",
+    "madrasahId": "mi-fathul-ulum-sumberjokidul",
+    "status": "active",
+    "passwordHash": "b39994e917f257c99a8861dafa26f8dc:e580ec00b6196b02f3a59027ba614200acfded847b8e117d12e20635466bcb27f43f092a81efd39d7a2b289e4c591a755f6770e10ed4a11cb0b9e26c5b6d3ba5",
+    "createdAt": "2026-12-02T01:59:49.569Z"
+  },
+  {
+    "id": "usr-mi-mi-walisongo-sumurpandan",
+    "username": "111235220208",
+    "fullName": "Operator MI WALISONGO SUMURPANDAN",
+    "role": "lembaga",
+    "madrasahId": "mi-walisongo-sumurpandan",
+    "status": "active",
+    "passwordHash": "458ee9b4b724b214985d68a270022136:55db7533ae6e25eae98ae548b4f90c54382c130cd10d6b0a5a8c7fd56f0287ac8957a1deef90dac220460648208cd7ede25c221c2598fa3541d991133a8221e6",
+    "createdAt": "2026-12-02T01:59:49.612Z"
+  },
+  {
+    "id": "usr-mi-mi-at-thoriqoh-sitiaji",
+    "username": "111235220237",
+    "fullName": "Operator MI AT THORIQOH SITIAJI",
+    "role": "lembaga",
+    "madrasahId": "mi-at-thoriqoh-sitiaji",
+    "status": "active",
+    "passwordHash": "d059ccb1a364f1a0c325d5765adb6c79:43a57824fd7b5026c6088ea48f93dae5fcab8cf895995aff86eeec34265b752ad0f51d1344c8d88f7cf8dae18565e481402913812a3a4adbd649d976802bdbd9",
+    "createdAt": "2026-12-02T01:59:49.655Z"
+  },
+  {
+    "id": "usr-mi-mi-terpadu-nafisah-sidodadi",
+    "username": "111235220283",
+    "fullName": "Operator MI TERPADU NAFISAH SIDODADI",
+    "role": "lembaga",
+    "madrasahId": "mi-terpadu-nafisah-sidodadi",
+    "status": "active",
+    "passwordHash": "2b4327d16451a8ad58ebb3da3c783b22:0dcaec21ca8b77834fc34a296b899d0243a74b52fa9e0994f0845fe1eb690756ae9256945b6e9a974aaf540f1a2b5a7b662511cc888b0716099dbcc43c04e1ae",
+    "createdAt": "2026-12-02T01:59:49.698Z"
+  },
+  {
+    "id": "usr-admin-1796176865151",
+    "username": "admin",
+    "fullName": "Administrator Porseni",
+    "role": "admin",
+    "status": "active",
+    "passwordHash": "a38ab78b26dfe91a782c50c81202804e:e512c7e4b08858baacfe9aa4d7e1b9c343768c2e164b90c972079553810b7a971281397ad89df53bd40bce816afc810bb038669db493f9c8c5a8233856b972fe",
+    "createdAt": "2026-12-02T02:01:05.228Z"
+  },
+  {
+    "id": "usr-br-lari",
+    "username": "lari",
+    "fullName": "Koordinator Lari 80/60 Meter",
+    "role": "koordinator_olahraga",
+    "branchId": "lari",
+    "status": "active",
+    "passwordHash": "53b057d07f2893817927c5f39867989f:5e5853f094aa3dd88f16a0887f0d61caaf4fe796a3e2a54e50f12bb49dda2611220b6e9ecc4dd95d91b3181624f08299091dbef507f4c37a06f94a1cd6cb1f0d",
+    "createdAt": "2026-12-02T12:21:30.312Z"
+  },
+  {
+    "id": "usr-br-tolak_peluru",
+    "username": "tolakpeluru",
+    "fullName": "Koordinator Tolak Peluru",
+    "role": "koordinator_olahraga",
+    "branchId": "tolak_peluru",
+    "status": "active",
+    "passwordHash": "6112cf695a62dec0f31e7f4fe08a125e:b4d986f726053e1253fb59f862758c4a00cd5c98ddaac89c7debb92d6c5f4dce24660fcac966f8a757f9681ba370de7908b19bd9ad43a7846ac7ce64d0c26c8f",
+    "createdAt": "2026-12-02T12:21:30.382Z"
+  },
+  {
+    "id": "usr-br-lompat_jauh",
+    "username": "lompatjauh",
+    "fullName": "Koordinator Lompat Jauh",
+    "role": "koordinator_olahraga",
+    "branchId": "lompat_jauh",
+    "status": "active",
+    "passwordHash": "72f87e8fabccdd2aed041590204d8fb7:d7f0c1e048101c11f584fad9fb6082c7f7dd05657240d5a820f12986816ab13c6458901f7865354ebf9947a05c6060d2aaa28984ca9f0df7df02104b188f9980",
+    "createdAt": "2026-12-02T12:21:30.424Z"
+  },
+  {
+    "id": "usr-br-bulutangkis",
+    "username": "bulutangkis",
+    "fullName": "Koordinator Bulutangkis / Badminton",
+    "role": "koordinator_olahraga",
+    "branchId": "bulutangkis",
+    "status": "active",
+    "passwordHash": "9f7e307e911b39e5fea10ccc041193f9:88c07408228c91104e6c421154ac9a5ac5e81d50daa3a842126c9ac00c35e7a2c542ca376c4e19b735b76b47fefe1b2eaea1a3dc3762ba1f03048063dced00c6",
+    "createdAt": "2026-12-02T12:21:30.467Z"
+  },
+  {
+    "id": "usr-br-tenis_meja",
+    "username": "tenismeja",
+    "fullName": "Koordinator Tenis Meja",
+    "role": "koordinator_olahraga",
+    "branchId": "tenis_meja",
+    "status": "active",
+    "passwordHash": "8c784426b53dd0e17aa53924ba968ae0:6fc523d734d6535065df787da107ac736171c210553a7f7e7aee022072b0591335ee0690aa2149257875cd19804897ebed81050218fbcbad5ba8592da33c5765",
+    "createdAt": "2026-12-02T12:21:30.510Z"
+  },
+  {
+    "id": "usr-br-catur",
+    "username": "catur",
+    "fullName": "Koordinator Catur",
+    "role": "koordinator_olahraga",
+    "branchId": "catur",
+    "status": "active",
+    "passwordHash": "ce591dbc50463056c9963e364b187fd3:4322d2731b7eaf12771fe096bc70f303f75005fc6847045393c5d32100c0688b77517c02c361777d7a5c66e58d28376f240456ac47eca7438f31c8dccbbfc8d2",
+    "createdAt": "2026-12-02T12:21:30.552Z"
+  },
+  {
+    "id": "usr-br-voly_mini",
+    "username": "volimini",
+    "fullName": "Koordinator Voly Ball Mini",
+    "role": "koordinator_olahraga",
+    "branchId": "voly_mini",
+    "status": "active",
+    "passwordHash": "af6229cd5272b7cecd725d445c1b3770:ec247e8c7d40ba88e4e0168ec74fed4625df9c3ab5478da51f19d2e16d4e7b8b914a5e68e8239b766a5cd6d1e3c834d5d8b6fe2b0f2a242c8842291682b18dd8",
+    "createdAt": "2026-12-02T12:21:30.595Z"
+  },
+  {
+    "id": "usr-br-pencak_silat",
+    "username": "silat",
+    "fullName": "Koordinator Seni Pencak Silat",
+    "role": "koordinator_olahraga",
+    "branchId": "pencak_silat",
+    "status": "active",
+    "passwordHash": "3675241a0d82cf67c23ad2056fd06dbb:75a63643e2238f1c7ce106719e51e08f48fafa702c833679e36c3ad2d765fa70aee7eafb681517e2839e7a0769f6e56a4be3395761575f91808f08d6974ec31b",
+    "createdAt": "2026-12-02T12:21:30.639Z"
+  },
+  {
+    "id": "usr-br-futsal",
+    "username": "futsal",
+    "fullName": "Koordinator Futsal",
+    "role": "koordinator_olahraga",
+    "branchId": "futsal",
+    "status": "active",
+    "passwordHash": "7a17e0c3db0df158b5ea5a88059812c7:17ab3b96b0e822d4eb554b5f0eabf322cc7de41db1122adb2ac4b6f0300c8c56de99184683f31571bd5448d1e343d70a6b32766ba79401c59281aab9a68fe847",
+    "createdAt": "2026-12-02T12:21:30.683Z"
+  },
+  {
+    "id": "usr-br-renang",
+    "username": "renang",
+    "fullName": "Koordinator Renang Gaya Bebas 50m (Khusus)",
+    "role": "koordinator_olahraga",
+    "branchId": "renang",
+    "status": "active",
+    "passwordHash": "46702deb54aeefd9270a0eef84bd33d0:f03768a39d138896baf3698280a3366890084b919d287ea4e85ad363e36d6bca61ca1da3c6d142d490fcf67fb0156d2900e71b25051b335e1c9c86aac9bd604e",
+    "createdAt": "2026-12-02T12:21:30.726Z"
+  },
+  {
+    "id": "usr-br-mtq",
+    "username": "mtq",
+    "fullName": "Koordinator Musabaqah Tilawatil Qur'an (MTQ)",
+    "role": "koordinator_seni",
+    "branchId": "mtq",
+    "status": "active",
+    "passwordHash": "3d1bcce613ba8d9c7925b393f082a9f5:dc8cffd4d9d64ad6fb305bc56af84d0cc338b4f334372358b7ed3b2a6b902e7634eb763088aaf5fc24909dd7a50d35ebe06d853298614a5d4f0c0d8813fa015d",
+    "createdAt": "2026-12-02T12:21:30.769Z"
+  },
+  {
+    "id": "usr-br-tahfidz",
+    "username": "tahfidz",
+    "fullName": "Koordinator Tahfidz (MHQ Juz 30)",
+    "role": "koordinator_seni",
+    "branchId": "tahfidz",
+    "status": "active",
+    "passwordHash": "1c336b2f876d9a94b727f0bb9acc9a36:a4a47c86c097ddb5f786e13768d0e576b953539dbc569a513f9ea915ff3fb0b2a7fb3919ec93c755f0062902fd7fde138025cc3d54db9c55807277a2ab60c504",
+    "createdAt": "2026-12-02T12:21:30.811Z"
+  },
+  {
+    "id": "usr-br-pildacil_id",
+    "username": "pildacil_indo",
+    "fullName": "Koordinator Pildacil Bahasa Indonesia",
+    "role": "koordinator_seni",
+    "branchId": "pildacil_id",
+    "status": "active",
+    "passwordHash": "85983fe52bb6ba7f850e8a661d2f5da8:7513c77c864a1cef8bf063bbb43dbe0132919f7d7b48e715c117cd25ecac476431b2ada35360efd9af820992cb72303fd6d5221cc2a219b8bf905d640857981e",
+    "createdAt": "2026-12-02T12:21:30.853Z"
+  },
+  {
+    "id": "usr-br-pildacil_ar",
+    "username": "pildacil_arab",
+    "fullName": "Koordinator Pildacil Bahasa Arab",
+    "role": "koordinator_seni",
+    "branchId": "pildacil_ar",
+    "status": "active",
+    "passwordHash": "68517e1e657f26f751ec38e07465a5e8:0e8b5dc864f0330f06c3d11d131fa3f0869afeca1bcc4d6285e30872eab8a5af30b30545ca8d43c5b114a3c53274cd3347784c6fa34262fe943fb780e813a58e",
+    "createdAt": "2026-12-02T12:21:30.896Z"
+  },
+  {
+    "id": "usr-br-pildacil_en",
+    "username": "pildacil_inggris",
+    "fullName": "Koordinator Pildacil Bahasa Inggris",
+    "role": "koordinator_seni",
+    "branchId": "pildacil_en",
+    "status": "active",
+    "passwordHash": "10cbdf194343d5eb4639f4d368dbfd9c:a049a4fd21e1bb2b5c3eef9597959202aa33ca42e14ab7ad867365387fa8b59f27c12124f6b56977b8f07636b71cdb3e6a00e3487c08c63424345fbba767aab0",
+    "createdAt": "2026-12-02T12:21:30.939Z"
+  },
+  {
+    "id": "usr-br-kaligrafi",
+    "username": "kaligrafi",
+    "fullName": "Koordinator Kaligrafi Arab",
+    "role": "koordinator_seni",
+    "branchId": "kaligrafi",
+    "status": "active",
+    "passwordHash": "4c6f53edb4765fdc0ea3e383af7fa149:ecc62fb35035c34666748ddc9bcd39ea1cf6990aadebf2780f296f5846c07d1de1ec8931ffd256e31689fb4d6c41334377adcef341db350b1394fa171d86e27e",
+    "createdAt": "2026-12-02T12:21:30.982Z"
+  },
+  {
+    "id": "usr-br-melukis",
+    "username": "melukis",
+    "fullName": "Koordinator Melukis",
+    "role": "koordinator_seni",
+    "branchId": "melukis",
+    "status": "active",
+    "passwordHash": "0bb7ebae5cfa58d48117bf113a697fa9:0f5fd5b3897b1b128df3505e377cc064f0418f5211f2e172728603e067ed4acf6d3fa7ee6736e23cd08ea26b46a042281696b6fce030149e35cc9ad07208f00e",
+    "createdAt": "2026-12-02T12:21:31.025Z"
+  },
+  {
+    "id": "usr-br-menyanyi_islami",
+    "username": "menyanyi",
+    "fullName": "Koordinator Menyanyi Lagu Islami",
+    "role": "koordinator_seni",
+    "branchId": "menyanyi_islami",
+    "status": "active",
+    "passwordHash": "827550b0f3f65c5d8166abf63681d4a6:509479eb42ffd0e6936be27e525a635ed78d058895b8c53a58d99f437310c21a08006f25d74f992f7f68ff2dd672ed9a361acd3004ad9b3884b963da7af0346b",
+    "createdAt": "2026-12-02T12:21:31.067Z"
+  },
+  {
+    "id": "usr-br-puisi",
+    "username": "puisi",
+    "fullName": "Koordinator Baca Puisi",
+    "role": "koordinator_seni",
+    "branchId": "puisi",
+    "status": "active",
+    "passwordHash": "4035dad13b989fc3847f1cb4f88856fb:3e8353e699336dbbb200b5dd1193232ef3216a243512045f40ae74ee5cbe1e1bc68bd110a81a1d8533c78779fa1727bad48a56d2b35c5d93d95a8601a476956b",
+    "createdAt": "2026-12-02T12:21:31.110Z"
+  }
+]

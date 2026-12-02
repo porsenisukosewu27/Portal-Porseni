@@ -1,0 +1,1576 @@
+import crypto from 'crypto';
+import express from 'express';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import {
+  COMPETITION_BRANCHES,
+  DEFAULT_BRANCH_ACCOUNT_PASSWORD,
+  DEFAULT_CERTIFICATE_SETTINGS,
+  JADWAL_PORSENI,
+  PORSENI_EVENT_INFO,
+  getBranchAccountUsername,
+  getBranchById,
+} from './src/data/juknis.ts';
+import { createInitialSeedDatabase } from './src/data/seed.ts';
+import type {
+  BeritaAcaraMeta,
+  BranchChampionshipEntry,
+  BranchScheduleConfig,
+  CategoryGender,
+  CertificateSettings,
+  ChampionshipSlot,
+  CriteriaScoreEntry,
+  Madrasah,
+  MatchRecord,
+  Participant,
+  PorseniDatabase,
+  SKConfig,
+  ScheduleStageItem,
+  UserAccount,
+  UserRole,
+} from './src/types.ts';
+import {
+  computeAllResultsAndStandings,
+  validateJuknisEntry,
+} from './src/utils/scoring.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+function resolveDataDir(): string {
+  if (process.env.DATA_DIR && process.env.DATA_DIR.trim() !== '') {
+    return path.resolve(process.env.DATA_DIR.trim());
+  }
+  if (process.env.VERCEL === '1' || process.env.VERCEL_ENV) {
+    return path.join('/tmp', 'porseni-data');
+  }
+  return path.resolve(__dirname, 'data');
+}
+
+const DATA_DIR = resolveDataDir();
+const DB_FILE = path.join(DATA_DIR, 'porseni-db.json');
+const USERS_FILE = path.join(DATA_DIR, 'porseni-users.json');
+
+// Optional external Redis/KV REST persistence (Vercel KV / Upstash Redis)
+function getKvConfig(): { url: string; token: string } | null {
+  const url =
+    process.env.KV_REST_API_URL?.trim() ||
+    process.env.UPSTASH_REDIS_REST_URL?.trim() ||
+    '';
+  const token =
+    process.env.KV_REST_API_TOKEN?.trim() ||
+    process.env.UPSTASH_REDIS_REST_TOKEN?.trim() ||
+    '';
+  if (!url || !token) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    return { url: url.replace(/\/+$/, ''), token };
+  } catch {
+    return null;
+  }
+}
+
+const KV_DB_KEY = 'porseni:sukosewu:2027:db';
+const KV_USERS_KEY = 'porseni:sukosewu:2027:users';
+
+let kvHydrated = false;
+let kvHydratePromise: Promise<void> | null = null;
+let pendingKvSyncs: Promise<void>[] = [];
+
+async function kvGetJson<T>(key: string): Promise<T | null> {
+  const kv = getKvConfig();
+  if (!kv) return null;
+  try {
+    const res = await fetch(`${kv.url}/get/${encodeURIComponent(key)}`, {
+      headers: { Authorization: `Bearer ${kv.token}` },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { result?: string | null };
+    if (!data || typeof data.result !== 'string' || !data.result) return null;
+    return JSON.parse(data.result) as T;
+  } catch {
+    return null;
+  }
+}
+
+async function kvSetJson(key: string, value: unknown): Promise<void> {
+  const kv = getKvConfig();
+  if (!kv) return;
+  try {
+    await fetch(`${kv.url}/set/${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${kv.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(JSON.stringify(value)),
+    });
+  } catch (err) {
+    console.error(`Gagal sinkronisasi KV key ${key}:`, err);
+  }
+}
+
+function queueKvSync(key: string, value: unknown): void {
+  if (!getKvConfig()) return;
+  pendingKvSyncs.push(kvSetJson(key, value));
+}
+
+async function flushKvWrites(): Promise<void> {
+  if (pendingKvSyncs.length === 0) return;
+  const batch = pendingKvSyncs;
+  pendingKvSyncs = [];
+  await Promise.all(batch);
+}
+
+async function hydrateStorageIfNeeded(): Promise<void> {
+  const kv = getKvConfig();
+  if (!kv) {
+    if (kvHydrated) return;
+    const bootDb = ensureDb();
+    syncLembagaAccountsFromMadrasahs(bootDb);
+    syncBranchAccountsFromBranches();
+    kvHydrated = true;
+    return;
+  }
+
+  if (!kvHydratePromise) {
+    kvHydratePromise = (async () => {
+      try {
+        const [remoteDb, remoteUsers] = await Promise.all([
+          kvGetJson<PorseniDatabase>(KV_DB_KEY),
+          kvGetJson<StoredUser[]>(KV_USERS_KEY),
+        ]);
+        ensureDataDir();
+        if (remoteDb && Array.isArray(remoteDb.madrasahs)) {
+          fs.writeFileSync(DB_FILE, JSON.stringify(remoteDb, null, 2), 'utf-8');
+        }
+        if (Array.isArray(remoteUsers)) {
+          fs.writeFileSync(USERS_FILE, JSON.stringify(remoteUsers, null, 2), 'utf-8');
+        }
+        if (!kvHydrated) {
+          const bootDb = ensureDb();
+          syncLembagaAccountsFromMadrasahs(bootDb);
+          syncBranchAccountsFromBranches();
+          await flushKvWrites();
+          kvHydrated = true;
+        }
+      } finally {
+        kvHydratePromise = null;
+      }
+    })();
+  }
+  await kvHydratePromise;
+}
+
+const RUNTIME_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+
+function getSessionSecret(): string {
+  return process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim() !== ''
+    ? process.env.SESSION_SECRET.trim()
+    : RUNTIME_SESSION_SECRET;
+}
+
+function getEnvAdminPasscode(): string {
+  return process.env.ADMIN_PASSCODE ? process.env.ADMIN_PASSCODE.trim() : '';
+}
+
+interface StoredUser extends UserAccount {
+  passwordHash: string;
+}
+
+interface TokenPayload {
+  uid: string;
+  username: string;
+  role: UserRole;
+  madrasahId?: string;
+  branchId?: string;
+  exp: number;
+}
+
+interface AuthenticatedRequest extends express.Request {
+  user?: UserAccount;
+}
+
+function ensureDataDir() {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+}
+
+function ensureDb(): PorseniDatabase {
+  ensureDataDir();
+  if (!fs.existsSync(DB_FILE)) {
+    const initial = createInitialSeedDatabase();
+    fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2), 'utf-8');
+    queueKvSync(KV_DB_KEY, initial);
+    return initial;
+  }
+  try {
+    const raw = fs.readFileSync(DB_FILE, 'utf-8');
+    const parsed = JSON.parse(raw) as PorseniDatabase;
+    const isLegacySampleDb =
+      !Array.isArray(parsed.madrasahs) ||
+      (parsed.madrasahs.some((m) => m.id === 'mi-islamiyah') &&
+        !parsed.madrasahs.some((m) => Boolean(m.nsm)));
+    if (isLegacySampleDb) {
+      const upgraded = createInitialSeedDatabase();
+      fs.writeFileSync(DB_FILE, JSON.stringify(upgraded, null, 2), 'utf-8');
+      queueKvSync(KV_DB_KEY, upgraded);
+      return upgraded;
+    }
+    if (!parsed.certSettings) {
+      parsed.certSettings = DEFAULT_CERTIFICATE_SETTINGS;
+    }
+    if (!parsed.championships || typeof parsed.championships !== 'object') {
+      parsed.championships = {};
+    }
+    if (!Array.isArray(parsed.scheduleItems) || parsed.scheduleItems.length === 0) {
+      parsed.scheduleItems = JADWAL_PORSENI.map((item) => ({ ...item }));
+    }
+    if (!parsed.branchSchedules || typeof parsed.branchSchedules !== 'object') {
+      parsed.branchSchedules = {};
+    }
+    return parsed;
+  } catch {
+    const fallback = createInitialSeedDatabase();
+    fs.writeFileSync(DB_FILE, JSON.stringify(fallback, null, 2), 'utf-8');
+    queueKvSync(KV_DB_KEY, fallback);
+    return fallback;
+  }
+}
+
+function saveDb(db: PorseniDatabase): void {
+  ensureDataDir();
+  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf-8');
+  queueKvSync(KV_DB_KEY, db);
+}
+
+function ensureUsers(): StoredUser[] {
+  ensureDataDir();
+  if (!fs.existsSync(USERS_FILE)) {
+    fs.writeFileSync(USERS_FILE, JSON.stringify([], null, 2), 'utf-8');
+    return [];
+  }
+  try {
+    const raw = fs.readFileSync(USERS_FILE, 'utf-8');
+    const parsed = JSON.parse(raw) as StoredUser[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveUsers(users: StoredUser[]): void {
+  ensureDataDir();
+  fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf-8');
+  queueKvSync(KV_USERS_KEY, users);
+}
+
+function syncLembagaAccountsFromMadrasahs(db: PorseniDatabase): number {
+  const users = ensureUsers();
+  let createdCount = 0;
+
+  for (const m of db.madrasahs) {
+    const cleanNsm = (m.nsm ?? '').trim().toLowerCase();
+    const cleanNpsn = (m.npsn ?? '').trim();
+    if (!cleanNsm || !cleanNpsn) continue;
+
+    const exists = users.some(
+      (u) => u.username === cleanNsm || (u.role === 'lembaga' && u.madrasahId === m.id)
+    );
+    if (exists) continue;
+
+    users.push({
+      id: `usr-mi-${m.id}`,
+      username: cleanNsm,
+      fullName: `Operator ${m.name}`,
+      role: 'lembaga',
+      madrasahId: m.id,
+      status: 'active',
+      passwordHash: hashPassword(cleanNpsn),
+      createdAt: new Date().toISOString(),
+    });
+    createdCount += 1;
+  }
+
+  if (createdCount > 0) {
+    saveUsers(users);
+  }
+  return createdCount;
+}
+
+function syncBranchAccountsFromBranches(): number {
+  const users = ensureUsers();
+  let createdCount = 0;
+
+  for (const branch of COMPETITION_BRANCHES) {
+    const username = getBranchAccountUsername(branch.id).trim().toLowerCase();
+    const exists = users.some(
+      (u) => u.username === username || u.branchId === branch.id
+    );
+    if (exists) continue;
+
+    users.push({
+      id: `usr-br-${branch.id}`,
+      username,
+      fullName: `Koordinator ${branch.name}`,
+      role: branch.field === 'seni' ? 'koordinator_seni' : 'koordinator_olahraga',
+      branchId: branch.id,
+      status: 'active',
+      passwordHash: hashPassword(DEFAULT_BRANCH_ACCOUNT_PASSWORD),
+      createdAt: new Date().toISOString(),
+    });
+    createdCount += 1;
+  }
+
+  if (createdCount > 0) {
+    saveUsers(users);
+  }
+  return createdCount;
+}
+
+function sanitizeUser(u: StoredUser): UserAccount {
+  const { passwordHash: _ignored, ...rest } = u;
+  return rest;
+}
+
+function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password: string, storedHash: string): boolean {
+  const parts = storedHash.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, keyHex] = parts;
+  if (!salt || !keyHex) return false;
+  const keyBuf = Buffer.from(keyHex, 'hex');
+  const derivedBuf = crypto.scryptSync(password, salt, 64);
+  if (keyBuf.length !== derivedBuf.length) return false;
+  return crypto.timingSafeEqual(keyBuf, derivedBuf);
+}
+
+function safeEqualStrings(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a).digest();
+  const hashB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+function signToken(payload: TokenPayload): string {
+  const data = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(data)
+    .digest('base64url');
+  return `${data}.${sig}`;
+}
+
+function verifyToken(token: string): TokenPayload | null {
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [data, sig] = parts;
+  if (!data || !sig) return null;
+  const expectedSig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(data)
+    .digest('base64url');
+  if (!safeEqualStrings(sig, expectedSig)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(data, 'base64url').toString('utf-8')) as TokenPayload;
+    if (!parsed.exp || Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+const VALID_ROLES: UserRole[] = [
+  'admin',
+  'panitia',
+  'lembaga',
+  'koordinator_seni',
+  'koordinator_olahraga',
+  'koordinator_bidang',
+];
+
+function isValidRole(role: unknown): role is UserRole {
+  return typeof role === 'string' && VALID_ROLES.includes(role as UserRole);
+}
+
+function requireAuth(
+  req: AuthenticatedRequest,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    res.status(401).json({ error: 'Silakan masuk terlebih dahulu.' });
+    return;
+  }
+  const token = authHeader.slice('Bearer '.length).trim();
+  const payload = verifyToken(token);
+  if (!payload) {
+    res.status(401).json({ error: 'Sesi login tidak valid atau telah berakhir.' });
+    return;
+  }
+
+  if (payload.uid === 'env-admin' && getEnvAdminPasscode() !== '') {
+    req.user = {
+      id: 'env-admin',
+      username: 'admin',
+      fullName: 'Administrator Utama',
+      role: 'admin',
+      status: 'active',
+      createdAt: new Date().toISOString(),
+    };
+    next();
+    return;
+  }
+
+  const users = ensureUsers();
+  const found = users.find((u) => u.id === payload.uid);
+  if (!found || found.status !== 'active') {
+    res.status(401).json({ error: 'Akun tidak aktif atau tidak ditemukan.' });
+    return;
+  }
+  req.user = sanitizeUser(found);
+  next();
+}
+
+function canScoreBranch(user: UserAccount, branchId: string): boolean {
+  if (user.branchId) {
+    return user.branchId === branchId;
+  }
+  const role = user.role;
+  if (role === 'admin' || role === 'panitia' || role === 'koordinator_bidang') return true;
+  const branch = getBranchById(branchId);
+  if (!branch) return false;
+  if (role === 'koordinator_seni') return branch.field === 'seni';
+  if (role === 'koordinator_olahraga') return branch.field === 'olahraga';
+  return false;
+}
+
+function buildSanitizedDbForUser(db: PorseniDatabase, user: UserAccount) {
+  const computed = computeAllResultsAndStandings(
+    db.madrasahs,
+    db.participants,
+    db.scores,
+    db.matches,
+    db.championships
+  );
+
+  if (
+    user.branchId ||
+    user.role === 'koordinator_seni' ||
+    user.role === 'koordinator_olahraga'
+  ) {
+    const allowedField = user.role === 'koordinator_seni' ? 'seni' : 'olahraga';
+    const isBranchAllowed = (branchId: string) => {
+      if (user.branchId) return branchId === user.branchId;
+      return getBranchById(branchId)?.field === allowedField;
+    };
+
+    const scopedParticipants = db.participants.filter((p) => isBranchAllowed(p.branchId));
+    const scopedParticipantIds = new Set(scopedParticipants.map((p) => p.id));
+    const scopedScores: Record<string, CriteriaScoreEntry> = {};
+    for (const [pid, entry] of Object.entries(db.scores)) {
+      if (scopedParticipantIds.has(pid) && isBranchAllowed(entry.branchId)) {
+        scopedScores[pid] = entry;
+      }
+    }
+    const scopedMatches = db.matches.filter((m) => isBranchAllowed(m.branchId));
+    const scopedChampionships: Record<string, BranchChampionshipEntry> = {};
+    for (const [k, v] of Object.entries(db.championships ?? {})) {
+      if (isBranchAllowed(v.branchId)) {
+        scopedChampionships[k] = v;
+      }
+    }
+    const scopedBeritaAcara: Record<string, BeritaAcaraMeta> = {};
+    for (const [k, v] of Object.entries(db.beritaAcara)) {
+      if (isBranchAllowed(v.branchId)) {
+        scopedBeritaAcara[k] = v;
+      }
+    }
+    const scopedBranchSchedules: Record<string, BranchScheduleConfig> = {};
+    for (const [k, v] of Object.entries(db.branchSchedules ?? {})) {
+      if (isBranchAllowed(v.branchId)) {
+        scopedBranchSchedules[k] = v;
+      }
+    }
+
+    return {
+      db: {
+        ...db,
+        participants: scopedParticipants,
+        scores: scopedScores,
+        matches: scopedMatches,
+        championships: scopedChampionships,
+        beritaAcara: scopedBeritaAcara,
+        branchSchedules: scopedBranchSchedules,
+      },
+      standings: computed.standings,
+      branchResults: computed.branchResults.filter((br) => isBranchAllowed(br.branch.id)),
+    };
+  }
+
+  if (user.role !== 'lembaga') {
+    return {
+      db,
+      standings: computed.standings,
+      branchResults: computed.branchResults,
+    };
+  }
+
+  const ownParticipants = db.participants.filter((p) => p.madrasahId === user.madrasahId);
+  const ownScores: Record<string, CriteriaScoreEntry> = {};
+  for (const p of ownParticipants) {
+    if (db.scores[p.id]) ownScores[p.id] = db.scores[p.id];
+  }
+
+  const sanitizedBranchResults = computed.branchResults.map((br) => ({
+    branch: br.branch,
+    category: br.category,
+    winners: br.winners.map((w) => ({
+      ...w,
+      participant:
+        w.participant.madrasahId === user.madrasahId
+          ? w.participant
+          : {
+              ...w.participant,
+              nisn: '***',
+              birthPlace: '***',
+              birthDate: '2015-01-01',
+              heightCm: 0,
+              weightKg: 0,
+            },
+    })),
+  }));
+
+  const sanitizedMadrasahs = db.madrasahs.map((m) =>
+    m.id === user.madrasahId ? m : { ...m, npsn: '***' }
+  );
+
+  return {
+    db: {
+      ...db,
+      madrasahs: sanitizedMadrasahs,
+      participants: ownParticipants,
+      scores: ownScores,
+      matches: [],
+      championships: {},
+    },
+    standings: computed.standings,
+    branchResults: sanitizedBranchResults,
+  };
+}
+
+export function createApiApp(): express.Express {
+  // Synchronously warm local storage on standalone Node boot
+  if (!getKvConfig()) {
+    const bootDb = ensureDb();
+    syncLembagaAccountsFromMadrasahs(bootDb);
+    syncBranchAccountsFromBranches();
+  }
+
+  const app = express();
+  app.use(express.json({ limit: '10mb' }));
+
+  // Hydrate optional KV/Redis storage once on cold start for API requests
+  app.use('/api', async (_req, _res, next) => {
+    try {
+      await hydrateStorageIfNeeded();
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      ok: true,
+      storage: getKvConfig() ? 'kv_rest' : process.env.VERCEL === '1' ? 'tmp' : 'local_disk',
+    });
+  });
+
+  app.get('/api/auth/status', (_req, res) => {
+    const users = ensureUsers();
+    const db = ensureDb();
+    const hasStoredAdmin = users.some((u) => u.role === 'admin' && u.status === 'active');
+    const hasEnvPasscode = getEnvAdminPasscode() !== '';
+    res.json({
+      needsBootstrap: !hasStoredAdmin && !hasEnvPasscode,
+      hasEnvPasscode,
+      madrasahs: db.madrasahs.map((m) => ({ id: m.id, name: m.name, nsm: m.nsm })),
+    });
+  });
+
+  app.post('/api/auth/bootstrap-admin', async (req, res) => {
+    const users = ensureUsers();
+    const hasStoredAdmin = users.some((u) => u.role === 'admin' && u.status === 'active');
+    const hasEnvPasscode = getEnvAdminPasscode() !== '';
+    if (hasStoredAdmin || hasEnvPasscode) {
+      res.status(403).json({ error: 'Akun Admin sudah terdaftar.' });
+      return;
+    }
+
+    const { username, fullName, password } = req.body as {
+      username?: string;
+      fullName?: string;
+      password?: string;
+    };
+
+    const cleanUser = (username ?? '').trim().toLowerCase();
+    const cleanName = (fullName ?? '').trim();
+    if (cleanUser.length < 3 || !/^[a-z0-9_.-]+$/.test(cleanUser)) {
+      res.status(400).json({
+        error: 'Username minimal 3 karakter (huruf kecil, angka, titik, atau garis bawah).',
+      });
+      return;
+    }
+    if (!cleanName) {
+      res.status(400).json({ error: 'Nama lengkap Admin wajib diisi.' });
+      return;
+    }
+    if (!password || password.length < 6) {
+      res.status(400).json({ error: 'Password minimal 6 karakter.' });
+      return;
+    }
+
+    const adminUser: StoredUser = {
+      id: `usr-admin-${Date.now()}`,
+      username: cleanUser,
+      fullName: cleanName,
+      role: 'admin',
+      status: 'active',
+      passwordHash: hashPassword(password),
+      createdAt: new Date().toISOString(),
+    };
+
+    saveUsers([...users, adminUser]);
+    await flushKvWrites();
+    const token = signToken({
+      uid: adminUser.id,
+      username: adminUser.username,
+      role: adminUser.role,
+      exp: Date.now() + 12 * 3600 * 1000,
+    });
+    res.status(201).json({ token, user: sanitizeUser(adminUser) });
+  });
+
+  app.post('/api/auth/register-lembaga', (_req, res) => {
+    res.status(403).json({
+      error:
+        'Pendaftaran akun mandiri dinonaktifkan. Seluruh akun Lembaga MI sudah dibuatkan oleh Admin (Username NSM, Password NPSN).',
+    });
+  });
+
+  app.post('/api/auth/login', (req, res) => {
+    const { username, password } = req.body as { username?: string; password?: string };
+    const cleanUser = (username ?? '').trim().toLowerCase();
+    if (!cleanUser || !password) {
+      res.status(400).json({ error: 'Username dan password wajib diisi.' });
+      return;
+    }
+
+    const envPass = getEnvAdminPasscode();
+    if (envPass !== '' && cleanUser === 'admin' && safeEqualStrings(password, envPass)) {
+      const envAdmin: UserAccount = {
+        id: 'env-admin',
+        username: 'admin',
+        fullName: 'Administrator Utama',
+        role: 'admin',
+        status: 'active',
+        createdAt: new Date().toISOString(),
+      };
+      const token = signToken({
+        uid: envAdmin.id,
+        username: envAdmin.username,
+        role: envAdmin.role,
+        exp: Date.now() + 12 * 3600 * 1000,
+      });
+      res.json({ token, user: envAdmin });
+      return;
+    }
+
+    const users = ensureUsers();
+    const found = users.find((u) => u.username === cleanUser);
+    if (!found || !verifyPassword(password, found.passwordHash)) {
+      res.status(401).json({ error: 'Username atau password salah.' });
+      return;
+    }
+    if (found.status === 'pending') {
+      res.status(403).json({
+        error: 'Akun lembaga Anda masih menunggu persetujuan Admin Porseni.',
+      });
+      return;
+    }
+    if (found.status === 'suspended') {
+      res.status(403).json({ error: 'Akun ini sedang dinonaktifkan oleh Admin.' });
+      return;
+    }
+
+    const token = signToken({
+      uid: found.id,
+      username: found.username,
+      role: found.role,
+      madrasahId: found.madrasahId,
+      branchId: found.branchId,
+      exp: Date.now() + 12 * 3600 * 1000,
+    });
+    res.json({ token, user: sanitizeUser(found) });
+  });
+
+  app.get('/api/auth/me', requireAuth, (req: AuthenticatedRequest, res) => {
+    res.json({ user: req.user });
+  });
+
+  app.get('/api/public/standings', (_req, res) => {
+    const db = ensureDb();
+    const { standings, branchResults } = computeAllResultsAndStandings(
+      db.madrasahs,
+      db.participants,
+      db.scores,
+      db.matches,
+      db.championships
+    );
+    res.json({
+      eventTitle: PORSENI_EVENT_INFO.title,
+      executionWindow: PORSENI_EVENT_INFO.executionWindow,
+      standings: standings.map((s) => ({
+        rank: s.rank,
+        madrasahId: s.madrasah.id,
+        madrasahName: s.madrasah.name,
+        gold: s.gold,
+        silver: s.silver,
+        bronze: s.bronze,
+        harapan: s.harapan,
+        totalMedals: s.totalMedals,
+        totalPoints: s.totalPoints,
+        sportPoints: s.sportPoints,
+        artPoints: s.artPoints,
+      })),
+      completedCategories: branchResults.filter((b) => b.winners.length > 0).length,
+      totalCategories: branchResults.length,
+    });
+  });
+
+  // ===================== ADMIN USER MANAGEMENT =====================
+  app.get('/api/users', requireAuth, (req: AuthenticatedRequest, res) => {
+    if (req.user?.role !== 'admin') {
+      res.status(403).json({ error: 'Hanya Admin yang dapat mengelola akun pengguna.' });
+      return;
+    }
+    const users = ensureUsers().map(sanitizeUser);
+    res.json({ users });
+  });
+
+  app.post('/api/users/sync-lembaga', requireAuth, async (req: AuthenticatedRequest, res) => {
+    if (req.user?.role !== 'admin') {
+      res.status(403).json({ error: 'Hanya Admin yang dapat menyinkronkan akun Lembaga.' });
+      return;
+    }
+    const db = ensureDb();
+    const createdCount = syncLembagaAccountsFromMadrasahs(db);
+    await flushKvWrites();
+    const users = ensureUsers().map(sanitizeUser);
+    res.json({ createdCount, users });
+  });
+
+  app.post('/api/users/sync-branches', requireAuth, async (req: AuthenticatedRequest, res) => {
+    if (req.user?.role !== 'admin') {
+      res.status(403).json({ error: 'Hanya Admin yang dapat menyinkronkan akun Cabor & Casen.' });
+      return;
+    }
+    const createdCount = syncBranchAccountsFromBranches();
+    await flushKvWrites();
+    const users = ensureUsers().map(sanitizeUser);
+    res.json({ createdCount, users });
+  });
+
+  app.post('/api/users', requireAuth, async (req: AuthenticatedRequest, res) => {
+    if (req.user?.role !== 'admin') {
+      res.status(403).json({ error: 'Hanya Admin yang dapat menambah akun pengguna.' });
+      return;
+    }
+    const { username, fullName, role, madrasahId, branchId, password } = req.body as {
+      username?: string;
+      fullName?: string;
+      role?: unknown;
+      madrasahId?: string;
+      branchId?: string;
+      password?: string;
+    };
+
+    const cleanUser = (username ?? '').trim().toLowerCase();
+    const cleanName = (fullName ?? '').trim();
+    if (cleanUser.length < 3 || !/^[a-z0-9_.-]+$/.test(cleanUser)) {
+      res.status(400).json({ error: 'Username minimal 3 karakter (huruf kecil/angka).' });
+      return;
+    }
+    if (!cleanName) {
+      res.status(400).json({ error: 'Nama lengkap wajib diisi.' });
+      return;
+    }
+    if (!isValidRole(role)) {
+      res.status(400).json({ error: 'Role akun tidak valid.' });
+      return;
+    }
+    if (!password || password.length < 6) {
+      res.status(400).json({ error: 'Password minimal 6 karakter.' });
+      return;
+    }
+
+    const db = ensureDb();
+    if (role === 'lembaga' && (!madrasahId || !db.madrasahs.some((m) => m.id === madrasahId))) {
+      res.status(400).json({ error: 'Pilih lembaga MI yang valid untuk akun Lembaga.' });
+      return;
+    }
+
+    const isCoordinatorRole =
+      role === 'koordinator_seni' ||
+      role === 'koordinator_olahraga' ||
+      role === 'koordinator_bidang';
+    let resolvedBranchId: string | undefined;
+    if (isCoordinatorRole && branchId && branchId.trim() !== '') {
+      const targetBranch = getBranchById(branchId.trim());
+      if (!targetBranch) {
+        res.status(400).json({ error: 'Cabang lomba (Cabor/Casen) tidak valid.' });
+        return;
+      }
+      if (role === 'koordinator_seni' && targetBranch.field !== 'seni') {
+        res.status(400).json({ error: 'Cabang yang dipilih bukan cabang Seni (Casen).' });
+        return;
+      }
+      if (role === 'koordinator_olahraga' && targetBranch.field !== 'olahraga') {
+        res.status(400).json({ error: 'Cabang yang dipilih bukan cabang Olahraga (Cabor).' });
+        return;
+      }
+      resolvedBranchId = targetBranch.id;
+    }
+
+    const users = ensureUsers();
+    if (users.some((u) => u.username === cleanUser)) {
+      res.status(409).json({ error: 'Username sudah terdaftar.' });
+      return;
+    }
+
+    const created: StoredUser = {
+      id: `usr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+      username: cleanUser,
+      fullName: cleanName,
+      role,
+      madrasahId: role === 'lembaga' ? madrasahId : undefined,
+      branchId: resolvedBranchId,
+      status: 'active',
+      passwordHash: hashPassword(password),
+      createdAt: new Date().toISOString(),
+    };
+    saveUsers([...users, created]);
+    await flushKvWrites();
+    res.status(201).json({ user: sanitizeUser(created) });
+  });
+
+  app.patch('/api/users/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
+    if (req.user?.role !== 'admin') {
+      res.status(403).json({ error: 'Hanya Admin yang dapat mengubah akun pengguna.' });
+      return;
+    }
+    const targetId = req.params.id;
+    const { fullName, role, madrasahId, branchId, status, newPassword } = req.body as {
+      fullName?: string;
+      role?: unknown;
+      madrasahId?: string;
+      branchId?: string | null;
+      status?: 'active' | 'pending' | 'suspended';
+      newPassword?: string;
+    };
+
+    const users = ensureUsers();
+    const idx = users.findIndex((u) => u.id === targetId);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
+      return;
+    }
+    const current = users[idx];
+    if (targetId === req.user.id && status && status !== 'active') {
+      res.status(400).json({ error: 'Tidak dapat menonaktifkan akun Anda sendiri.' });
+      return;
+    }
+
+    const nextRole = role !== undefined && isValidRole(role) ? role : current.role;
+    const nextPasswordHash =
+      newPassword && newPassword.trim().length >= 6
+        ? hashPassword(newPassword.trim())
+        : current.passwordHash;
+
+    const isCoordinatorRole =
+      nextRole === 'koordinator_seni' ||
+      nextRole === 'koordinator_olahraga' ||
+      nextRole === 'koordinator_bidang';
+
+    let nextBranchId: string | undefined = isCoordinatorRole ? current.branchId : undefined;
+    if (isCoordinatorRole && branchId !== undefined) {
+      if (branchId === null || branchId.trim() === '') {
+        nextBranchId = undefined;
+      } else {
+        const targetBranch = getBranchById(branchId.trim());
+        if (!targetBranch) {
+          res.status(400).json({ error: 'Cabang lomba (Cabor/Casen) tidak valid.' });
+          return;
+        }
+        nextBranchId = targetBranch.id;
+      }
+    }
+
+    users[idx] = {
+      ...current,
+      fullName: fullName?.trim() || current.fullName,
+      role: nextRole,
+      madrasahId: nextRole === 'lembaga' ? madrasahId ?? current.madrasahId : undefined,
+      branchId: nextBranchId,
+      status: status ?? current.status,
+      passwordHash: nextPasswordHash,
+    };
+    saveUsers(users);
+    await flushKvWrites();
+    res.json({ user: sanitizeUser(users[idx]) });
+  });
+
+  app.delete('/api/users/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
+    if (req.user?.role !== 'admin') {
+      res.status(403).json({ error: 'Hanya Admin yang dapat menghapus akun pengguna.' });
+      return;
+    }
+    const targetId = req.params.id;
+    if (targetId === req.user.id) {
+      res.status(400).json({ error: 'Tidak dapat menghapus akun Anda sendiri.' });
+      return;
+    }
+    const users = ensureUsers();
+    saveUsers(users.filter((u) => u.id !== targetId));
+    await flushKvWrites();
+    res.json({ ok: true });
+  });
+
+  // ===================== COMPETITION DATA ENDPOINTS =====================
+  app.get('/api/db', requireAuth, (req: AuthenticatedRequest, res) => {
+    const db = ensureDb();
+    res.json(buildSanitizedDbForUser(db, req.user!));
+  });
+
+  app.put('/api/db', requireAuth, async (req: AuthenticatedRequest, res) => {
+    if (req.user?.role !== 'admin' && req.user?.role !== 'panitia') {
+      res.status(403).json({ error: 'Akses ditolak untuk pembaruan penuh.' });
+      return;
+    }
+    const body = req.body as PorseniDatabase;
+    if (!body || !Array.isArray(body.madrasahs) || !Array.isArray(body.participants)) {
+      res.status(400).json({ error: 'Format data Porseni tidak valid.' });
+      return;
+    }
+    saveDb(body);
+    await flushKvWrites();
+    res.json(buildSanitizedDbForUser(body, req.user));
+  });
+
+  app.post('/api/madrasahs', requireAuth, async (req: AuthenticatedRequest, res) => {
+    if (req.user?.role !== 'admin' && req.user?.role !== 'panitia') {
+      res.status(403).json({ error: 'Hanya Admin atau Panitia yang dapat menambah lembaga MI.' });
+      return;
+    }
+    const body = req.body as Omit<Madrasah, 'id'>;
+    if (!body.name || !body.name.trim()) {
+      res.status(400).json({ error: 'Nama lembaga MI wajib diisi.' });
+      return;
+    }
+    const db = ensureDb();
+    const created: Madrasah = { ...body, id: `mi-${Date.now()}` };
+    db.madrasahs.push(created);
+    saveDb(db);
+    syncLembagaAccountsFromMadrasahs(db);
+    await flushKvWrites();
+    res.status(201).json(buildSanitizedDbForUser(db, req.user));
+  });
+
+  app.put('/api/madrasahs/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const targetId = req.params.id;
+    const role = req.user!.role;
+    const isOwnLembaga = role === 'lembaga' && req.user!.madrasahId === targetId;
+    if (role !== 'admin' && role !== 'panitia' && !isOwnLembaga) {
+      res.status(403).json({ error: 'Tidak memiliki izin mengubah profil lembaga ini.' });
+      return;
+    }
+    const db = ensureDb();
+    const idx = db.madrasahs.findIndex((m) => m.id === targetId);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Lembaga MI tidak ditemukan.' });
+      return;
+    }
+    const patch = req.body as Partial<Madrasah>;
+    const current = db.madrasahs[idx];
+    db.madrasahs[idx] = isOwnLembaga
+      ? { ...current, ...patch, id: targetId, nsm: current.nsm, npsn: current.npsn }
+      : { ...current, ...patch, id: targetId };
+    saveDb(db);
+    syncLembagaAccountsFromMadrasahs(db);
+    await flushKvWrites();
+    res.json(buildSanitizedDbForUser(db, req.user!));
+  });
+
+  app.post('/api/participants/batch', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const role = req.user!.role;
+    if (role !== 'admin' && role !== 'panitia' && role !== 'lembaga') {
+      res.status(403).json({ error: 'Role Anda tidak memiliki izin mendaftarkan peserta.' });
+      return;
+    }
+
+    const { madrasahId: requestedMiId, entries } = req.body as {
+      madrasahId?: string;
+      entries?: Array<{
+        branchId: string;
+        category: CategoryGender;
+        fullName: string;
+        nisn?: string;
+        birthPlace?: string;
+        birthDate: string;
+        grade: number;
+        selectedMaterial?: string;
+        teamMembers?: string[];
+      }>;
+    };
+
+    const effectiveMiId = role === 'lembaga' ? req.user!.madrasahId : requestedMiId;
+    const db = ensureDb();
+    if (!effectiveMiId || !db.madrasahs.some((m) => m.id === effectiveMiId)) {
+      res.status(400).json({ error: 'Lembaga MI tidak valid.' });
+      return;
+    }
+    if (!Array.isArray(entries) || entries.length === 0) {
+      res.status(400).json({ error: 'Daftar peserta tidak boleh kosong.' });
+      return;
+    }
+
+    const quotaTracker = new Map<string, number>();
+    for (const p of db.participants) {
+      if (p.madrasahId === effectiveMiId && p.status !== 'diskualifikasi') {
+        const key = `${p.branchId}:${p.category}`;
+        quotaTracker.set(key, (quotaTracker.get(key) ?? 0) + 1);
+      }
+    }
+
+    const workingPool = [...db.participants];
+    const createdList: Participant[] = [];
+
+    for (let i = 0; i < entries.length; i++) {
+      const item = entries[i];
+      const branch = getBranchById(item.branchId);
+      if (!branch || !branch.categories.includes(item.category)) {
+        res.status(400).json({ error: `Baris ${i + 1}: Cabang atau kategori tidak valid.` });
+        return;
+      }
+
+      const check = validateJuknisEntry({
+        branchId: item.branchId,
+        category: item.category,
+        fullName: item.fullName,
+        nisn: item.nisn,
+        birthPlace: item.birthPlace,
+        birthDate: item.birthDate,
+        grade: Number(item.grade),
+        teamMembers: item.teamMembers,
+      });
+      if (!check.valid) {
+        res.status(400).json({
+          error: `Baris ${i + 1} (${item.fullName || 'Tanpa Nama'}): ${check.reasons[0]}`,
+        });
+        return;
+      }
+
+      const normalizedName = item.fullName.trim().toLowerCase();
+      const duplicateSameSlot = workingPool.some(
+        (p) =>
+          p.madrasahId === effectiveMiId &&
+          p.branchId === item.branchId &&
+          p.category === item.category &&
+          p.status !== 'diskualifikasi' &&
+          p.fullName.trim().toLowerCase() === normalizedName
+      );
+      if (duplicateSameSlot) {
+        res.status(400).json({
+          error: `Baris ${i + 1} (${item.fullName}): Peserta sudah terdaftar di cabang ${branch.shortName} ${item.category}.`,
+        });
+        return;
+      }
+
+      const qKey = `${item.branchId}:${item.category}`;
+      const currentCount = quotaTracker.get(qKey) ?? 0;
+      if (currentCount >= branch.maxPerSchool) {
+        res.status(400).json({
+          error: `Kuota cabang ${branch.shortName} ${item.category} maksimal ${branch.maxPerSchool} sudah penuh.`,
+        });
+        return;
+      }
+      quotaTracker.set(qKey, currentCount + 1);
+
+      const prefix = branch.shortName.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
+      const gCode = item.category === 'putra' ? 'PA' : 'PI';
+      const sameCount =
+        workingPool.filter((p) => p.branchId === item.branchId && p.category === item.category)
+          .length + 1;
+
+      const resolvedMaterial = branch.materials
+        ? branch.materials.includes(item.selectedMaterial ?? '')
+          ? item.selectedMaterial
+          : branch.materials[0]
+        : undefined;
+
+      const created: Participant = {
+        id: `p-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+        bibNumber: `${prefix}-${gCode}-${String(sameCount).padStart(2, '0')}`,
+        drawNumber: sameCount,
+        madrasahId: effectiveMiId,
+        branchId: item.branchId,
+        category: item.category,
+        fullName: item.fullName.trim(),
+        nisn: (item.nisn ?? '').trim() || '-',
+        birthPlace: (item.birthPlace ?? '').trim() || 'Bojonegoro',
+        birthDate: item.birthDate,
+        grade: Number(item.grade),
+        teamMembers: item.teamMembers,
+        selectedMaterial: resolvedMaterial,
+        verifiedDocs: { akte: true, nisnCard: true, suratAktif: true },
+        status: 'terdaftar',
+        createdAt: new Date().toISOString(),
+      };
+      createdList.push(created);
+      workingPool.push(created);
+    }
+
+    db.participants.push(...createdList);
+    saveDb(db);
+    await flushKvWrites();
+    res.status(201).json(buildSanitizedDbForUser(db, req.user!));
+  });
+
+  app.patch('/api/participants/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const role = req.user!.role;
+    const db = ensureDb();
+    const idx = db.participants.findIndex((p) => p.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Peserta tidak ditemukan.' });
+      return;
+    }
+    const existing = db.participants[idx];
+    const isOwnLembaga = role === 'lembaga' && req.user!.madrasahId === existing.madrasahId;
+
+    if (role !== 'admin' && role !== 'panitia' && !isOwnLembaga) {
+      res.status(403).json({ error: 'Tidak memiliki izin mengubah peserta ini.' });
+      return;
+    }
+
+    const patch = req.body as Partial<Participant>;
+    if (role === 'lembaga') {
+      const verifiedDocs = patch.verifiedDocs ?? existing.verifiedDocs;
+      db.participants[idx] = {
+        ...existing,
+        verifiedDocs,
+        fullName: patch.fullName?.trim() || existing.fullName,
+      };
+    } else {
+      db.participants[idx] = {
+        ...existing,
+        ...patch,
+        id: existing.id,
+        madrasahId: existing.madrasahId,
+      };
+    }
+    saveDb(db);
+    await flushKvWrites();
+    res.json(buildSanitizedDbForUser(db, req.user!));
+  });
+
+  app.delete('/api/participants/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const role = req.user!.role;
+    const db = ensureDb();
+    const existing = db.participants.find((p) => p.id === req.params.id);
+    if (!existing) {
+      res.status(404).json({ error: 'Peserta tidak ditemukan.' });
+      return;
+    }
+    const isOwnLembaga = role === 'lembaga' && req.user!.madrasahId === existing.madrasahId;
+    if (role !== 'admin' && role !== 'panitia' && !isOwnLembaga) {
+      res.status(403).json({ error: 'Tidak memiliki izin menghapus peserta ini.' });
+      return;
+    }
+    db.participants = db.participants.filter((p) => p.id !== req.params.id);
+    delete db.scores[req.params.id];
+    saveDb(db);
+    await flushKvWrites();
+    res.json(buildSanitizedDbForUser(db, req.user!));
+  });
+
+  app.post('/api/participants/randomize-draw', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const { branchId, category } = req.body as {
+      branchId?: string;
+      category?: 'all' | CategoryGender;
+    };
+    if (!branchId || !canScoreBranch(req.user!, branchId)) {
+      res.status(403).json({ error: 'Tidak memiliki izin mengundi nomor cabang ini.' });
+      return;
+    }
+    const db = ensureDb();
+    const targetCats: CategoryGender[] =
+      !category || category === 'all' ? ['putra', 'putri'] : [category];
+
+    for (const cat of targetCats) {
+      const indices = db.participants
+        .map((p, idx) => ({ p, idx }))
+        .filter(
+          ({ p }) => p.branchId === branchId && p.category === cat && p.status !== 'diskualifikasi'
+        )
+        .map(({ idx }) => idx);
+
+      const shuffled = [...indices].sort(() => Math.random() - 0.5);
+      shuffled.forEach((participantIdx, order) => {
+        db.participants[participantIdx] = {
+          ...db.participants[participantIdx],
+          drawNumber: order + 1,
+        };
+      });
+    }
+    saveDb(db);
+    await flushKvWrites();
+    res.json(buildSanitizedDbForUser(db, req.user!));
+  });
+
+  app.put('/api/scores/branch', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const { branchId, category, scoresPatch, resetBranch } = req.body as {
+      branchId?: string;
+      category?: CategoryGender;
+      scoresPatch?: Record<string, CriteriaScoreEntry>;
+      resetBranch?: boolean;
+    };
+    if (!branchId || !canScoreBranch(req.user!, branchId)) {
+      res.status(403).json({
+        error: 'Anda tidak memiliki izin menginput nilai untuk bidang cabang ini.',
+      });
+      return;
+    }
+    const db = ensureDb();
+    if (resetBranch && category) {
+      const ids = db.participants
+        .filter((p) => p.branchId === branchId && p.category === category)
+        .map((p) => p.id);
+      for (const id of ids) delete db.scores[id];
+    } else if (scoresPatch) {
+      for (const [pid, entry] of Object.entries(scoresPatch)) {
+        const participant = db.participants.find((p) => p.id === pid);
+        if (participant && participant.branchId === branchId) {
+          db.scores[pid] = { ...entry, participantId: pid, branchId };
+        }
+      }
+    }
+    saveDb(db);
+    await flushKvWrites();
+    res.json(buildSanitizedDbForUser(db, req.user!));
+  });
+
+  app.put('/api/matches/branch', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const { branchId, category, matches } = req.body as {
+      branchId?: string;
+      category?: CategoryGender;
+      matches?: MatchRecord[];
+    };
+    if (!branchId || !canScoreBranch(req.user!, branchId)) {
+      res.status(403).json({
+        error: 'Anda tidak memiliki izin mengelola skor pertandingan cabang ini.',
+      });
+      return;
+    }
+    if (!category || !Array.isArray(matches)) {
+      res.status(400).json({ error: 'Payload pertandingan tidak valid.' });
+      return;
+    }
+    const db = ensureDb();
+    const others = db.matches.filter(
+      (m) => !(m.branchId === branchId && m.category === category)
+    );
+    const sanitizedMatches = matches.map((m) => ({
+      ...m,
+      branchId,
+      category,
+    }));
+    db.matches = [...others, ...sanitizedMatches];
+    saveDb(db);
+    await flushKvWrites();
+    res.json(buildSanitizedDbForUser(db, req.user!));
+  });
+
+  app.put('/api/championships/branch', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const { branchId, category, entry, reset } = req.body as {
+      branchId?: string;
+      category?: CategoryGender;
+      entry?: Partial<BranchChampionshipEntry>;
+      reset?: boolean;
+    };
+
+    if (!branchId || !canScoreBranch(req.user!, branchId)) {
+      res.status(403).json({
+        error: 'Anda tidak memiliki izin menginput kejuaraan cabang ini.',
+      });
+      return;
+    }
+
+    const branch = getBranchById(branchId);
+    if (!branch || branch.field !== 'olahraga') {
+      res.status(400).json({
+        error: 'Input kejuaraan langsung hanya berlaku untuk cabang olahraga.',
+      });
+      return;
+    }
+    if (!category || !branch.categories.includes(category)) {
+      res.status(400).json({ error: 'Kategori Putra/Putri tidak valid untuk cabang ini.' });
+      return;
+    }
+
+    const db = ensureDb();
+    if (!db.championships || typeof db.championships !== 'object') {
+      db.championships = {};
+    }
+    const key = `${branchId}:${category}`;
+
+    if (reset) {
+      delete db.championships[key];
+      saveDb(db);
+      await flushKvWrites();
+      res.json(buildSanitizedDbForUser(db, req.user!));
+      return;
+    }
+
+    const validateSlot = (
+      raw: Partial<ChampionshipSlot> | undefined,
+      slotLabel: string,
+      seen: Set<string>
+    ): { slot?: ChampionshipSlot; error?: string } => {
+      const pid = typeof raw?.participantId === 'string' ? raw.participantId.trim() : '';
+      if (!pid) return {};
+      if (seen.has(pid)) {
+        return { error: `${slotLabel}: Peserta yang sama tidak boleh menempati dua peringkat.` };
+      }
+      const participant = db.participants.find(
+        (p) =>
+          p.id === pid &&
+          p.branchId === branchId &&
+          p.category === category &&
+          p.status !== 'diskualifikasi'
+      );
+      if (!participant) {
+        return { error: `${slotLabel}: Peserta tidak valid atau bukan peserta cabang ini.` };
+      }
+      seen.add(pid);
+      const scoreNote =
+        typeof raw?.scoreNote === 'string' ? raw.scoreNote.trim().slice(0, 80) : undefined;
+      return {
+        slot: scoreNote ? { participantId: pid, scoreNote } : { participantId: pid },
+      };
+    };
+
+    const seen = new Set<string>();
+    const s1 = validateSlot(entry?.juara1, 'Juara I', seen);
+    if (s1.error) {
+      res.status(400).json({ error: s1.error });
+      return;
+    }
+    const s2 = validateSlot(entry?.juara2, 'Juara II', seen);
+    if (s2.error) {
+      res.status(400).json({ error: s2.error });
+      return;
+    }
+    const s3 = validateSlot(
+      entry?.juara3,
+      branch.sharedThirdPlace ? 'Juara III Bersama (A)' : 'Juara III',
+      seen
+    );
+    if (s3.error) {
+      res.status(400).json({ error: s3.error });
+      return;
+    }
+    const s3b = branch.sharedThirdPlace
+      ? validateSlot(entry?.juara3b, 'Juara III Bersama (B)', seen)
+      : {};
+    if (s3b.error) {
+      res.status(400).json({ error: s3b.error });
+      return;
+    }
+
+    if (!s1.slot && !s2.slot && !s3.slot && !s3b.slot) {
+      delete db.championships[key];
+    } else {
+      db.championships[key] = {
+        key,
+        branchId,
+        category,
+        juara1: s1.slot,
+        juara2: s2.slot,
+        juara3: s3.slot,
+        juara3b: s3b.slot,
+        updatedAt: new Date().toISOString(),
+      };
+    }
+
+    saveDb(db);
+    await flushKvWrites();
+    res.json(buildSanitizedDbForUser(db, req.user!));
+  });
+
+  app.put('/api/documents/berita-acara', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const meta = req.body as BeritaAcaraMeta;
+    if (!meta || !meta.branchId || !canScoreBranch(req.user!, meta.branchId)) {
+      res.status(403).json({ error: 'Tidak memiliki izin mengubah Berita Acara cabang ini.' });
+      return;
+    }
+    const db = ensureDb();
+    const key = `${meta.branchId}:${meta.category}`;
+    db.beritaAcara[key] = { ...meta, key };
+    saveDb(db);
+    await flushKvWrites();
+    res.json(buildSanitizedDbForUser(db, req.user!));
+  });
+
+  app.put('/api/documents/sk', requireAuth, async (req: AuthenticatedRequest, res) => {
+    if (req.user?.role !== 'admin' && req.user?.role !== 'panitia') {
+      res.status(403).json({ error: 'Hanya Admin atau Panitia yang dapat mengubah SK Hasil.' });
+      return;
+    }
+    const skConfig = req.body as SKConfig;
+    const db = ensureDb();
+    db.skConfig = { ...db.skConfig, ...skConfig };
+    saveDb(db);
+    await flushKvWrites();
+    res.json(buildSanitizedDbForUser(db, req.user!));
+  });
+
+  app.put('/api/certificates/settings', requireAuth, async (req: AuthenticatedRequest, res) => {
+    if (req.user?.role !== 'admin' && req.user?.role !== 'panitia') {
+      res.status(403).json({ error: 'Hanya Admin atau Panitia yang dapat mengedit template piagam.' });
+      return;
+    }
+    const certSettings = req.body as CertificateSettings;
+    const db = ensureDb();
+    db.certSettings = certSettings;
+    saveDb(db);
+    await flushKvWrites();
+    res.json(buildSanitizedDbForUser(db, req.user!));
+  });
+
+  app.put('/api/schedule', requireAuth, async (req: AuthenticatedRequest, res) => {
+    if (req.user?.role !== 'admin') {
+      res.status(403).json({ error: 'Hanya Admin yang dapat mengatur tahapan dan jadwal.' });
+      return;
+    }
+    const { scheduleItems } = req.body as { scheduleItems?: ScheduleStageItem[] };
+    if (!Array.isArray(scheduleItems) || scheduleItems.length === 0) {
+      res.status(400).json({ error: 'Daftar tahapan jadwal minimal berisi 1 kegiatan.' });
+      return;
+    }
+    const normalized: ScheduleStageItem[] = [];
+    for (let i = 0; i < scheduleItems.length; i++) {
+      const item = scheduleItems[i];
+      const kegiatan = typeof item?.kegiatan === 'string' ? item.kegiatan.trim() : '';
+      const waktu = typeof item?.waktu === 'string' ? item.waktu.trim() : '';
+      if (!kegiatan || !waktu) {
+        res.status(400).json({
+          error: `Tahap ke-${i + 1}: Nama kegiatan dan waktu pelaksanaan wajib diisi.`,
+        });
+        return;
+      }
+      normalized.push({ no: i + 1, kegiatan, waktu });
+    }
+    const db = ensureDb();
+    db.scheduleItems = normalized;
+    saveDb(db);
+    await flushKvWrites();
+    res.json(buildSanitizedDbForUser(db, req.user!));
+  });
+
+  app.put('/api/branch-schedules', requireAuth, async (req: AuthenticatedRequest, res) => {
+    if (req.user?.role !== 'admin') {
+      res.status(403).json({
+        error: 'Hanya Admin yang dapat mengatur jadwal pertandingan dan perlombaan.',
+      });
+      return;
+    }
+
+    const { branchSchedules, reset } = req.body as {
+      branchSchedules?: Record<string, Partial<BranchScheduleConfig>>;
+      reset?: boolean;
+    };
+
+    const db = ensureDb();
+    if (reset) {
+      db.branchSchedules = {};
+      saveDb(db);
+      await flushKvWrites();
+      res.json(buildSanitizedDbForUser(db, req.user!));
+      return;
+    }
+
+    if (!branchSchedules || typeof branchSchedules !== 'object') {
+      res.status(400).json({ error: 'Format jadwal cabang perlombaan tidak valid.' });
+      return;
+    }
+
+    const normalized: Record<string, BranchScheduleConfig> = {};
+    for (const [branchId, raw] of Object.entries(branchSchedules)) {
+      const branch = getBranchById(branchId);
+      if (!branch) {
+        res.status(400).json({ error: `Cabang "${branchId}" tidak ditemukan.` });
+        return;
+      }
+      const dayName = typeof raw?.dayName === 'string' ? raw.dayName.trim().slice(0, 80) : '';
+      const dateText = typeof raw?.dateText === 'string' ? raw.dateText.trim().slice(0, 80) : '';
+      const timeText = typeof raw?.timeText === 'string' ? raw.timeText.trim().slice(0, 80) : '';
+      const venue = typeof raw?.venue === 'string' ? raw.venue.trim().slice(0, 120) : '';
+
+      if (!dayName || !dateText || !timeText || !venue) {
+        res.status(400).json({
+          error: `Cabang ${branch.shortName}: Hari, tanggal, jam/waktu, dan tempat wajib diisi.`,
+        });
+        return;
+      }
+
+      normalized[branchId] = {
+        branchId,
+        dayName,
+        dateText,
+        timeText,
+        venue,
+      };
+    }
+
+    db.branchSchedules = normalized;
+    saveDb(db);
+    await flushKvWrites();
+    res.json(buildSanitizedDbForUser(db, req.user!));
+  });
+
+  app.post('/api/db/reset-seed', requireAuth, async (req: AuthenticatedRequest, res) => {
+    if (req.user?.role !== 'admin') {
+      res.status(403).json({ error: 'Hanya Admin yang dapat mereset data contoh.' });
+      return;
+    }
+    const initial = createInitialSeedDatabase();
+    saveDb(initial);
+    syncLembagaAccountsFromMadrasahs(initial);
+    syncBranchAccountsFromBranches();
+    await flushKvWrites();
+    res.json(buildSanitizedDbForUser(initial, req.user!));
+  });
+
+  return app;
+}
