@@ -216,6 +216,7 @@ async function hydrateStorageIfNeeded(forceCheck = false): Promise<void> {
           }
 
           const bootDb = ensureDb();
+          localKvRev.dbRev = Math.max(localKvRev.dbRev, Number(bootDb.revision ?? 1));
           ensurePermanentAdminAccount();
           syncLembagaAccountsFromMadrasahs(bootDb);
           syncBranchAccountsFromBranches();
@@ -260,6 +261,8 @@ async function hydrateStorageIfNeeded(forceCheck = false): Promise<void> {
           if (Array.isArray(remoteUsers)) {
             writeFileAtomic(USERS_FILE, JSON.stringify(remoteUsers, null, 2));
             localKvRev.usersRev = remoteRev.usersRev;
+            ensurePermanentAdminAccount();
+            await flushKvWrites();
           }
         }
       } finally {
@@ -413,16 +416,27 @@ function saveUsers(users: StoredUser[]): void {
   queueKvSync(KV_REV_KEY, localKvRev);
 }
 
-const PERMANENT_ADMIN_USERNAME = 'admin';
-const PERMANENT_ADMIN_DEFAULT_PASSWORD = 'admin123';
+const PERMANENT_ADMIN_USERNAME = 'iduhsyam';
+const PERMANENT_ADMIN_DEFAULT_PASSWORD = 'iduhsyam123';
 
 function ensurePermanentAdminAccount(): void {
-  const users = ensureUsers();
-  const targetPassword = getEnvAdminPasscode() || PERMANENT_ADMIN_DEFAULT_PASSWORD;
-  const idx = users.findIndex((u) => u.username === PERMANENT_ADMIN_USERNAME);
+  const rawUsers = ensureUsers();
+  const targetPassword = PERMANENT_ADMIN_DEFAULT_PASSWORD;
+  const existingPermanent =
+    rawUsers.find((u) => u.id === 'usr-admin-permanent') ??
+    rawUsers.find((u) => u.username === PERMANENT_ADMIN_USERNAME) ??
+    rawUsers.find((u) => u.username === 'admin');
 
-  if (idx === -1) {
-    users.unshift({
+  const withoutLegacyAdmins = rawUsers.filter(
+    (u) =>
+      u.id !== 'usr-admin-permanent' &&
+      u.username !== PERMANENT_ADMIN_USERNAME &&
+      u.username !== 'admin'
+  );
+  const removedLegacyDuplicates = withoutLegacyAdmins.length !== rawUsers.length - (existingPermanent ? 1 : 0);
+
+  if (!existingPermanent) {
+    withoutLegacyAdmins.unshift({
       id: 'usr-admin-permanent',
       username: PERMANENT_ADMIN_USERNAME,
       fullName: 'Administrator Porseni',
@@ -431,27 +445,28 @@ function ensurePermanentAdminAccount(): void {
       passwordHash: hashPassword(targetPassword),
       createdAt: new Date().toISOString(),
     });
-    saveUsers(users);
+    saveUsers(withoutLegacyAdmins);
     return;
   }
 
-  const existing = users[idx];
   const needsRepair =
-    existing.role !== 'admin' ||
-    existing.status !== 'active' ||
-    existing.id !== 'usr-admin-permanent' ||
-    !verifyPassword(targetPassword, existing.passwordHash);
+    removedLegacyDuplicates ||
+    existingPermanent.id !== 'usr-admin-permanent' ||
+    existingPermanent.username !== PERMANENT_ADMIN_USERNAME ||
+    existingPermanent.role !== 'admin' ||
+    existingPermanent.status !== 'active' ||
+    !verifyPassword(targetPassword, existingPermanent.passwordHash);
 
   if (needsRepair) {
-    users[idx] = {
-      ...existing,
+    withoutLegacyAdmins.unshift({
+      ...existingPermanent,
       id: 'usr-admin-permanent',
       username: PERMANENT_ADMIN_USERNAME,
       role: 'admin',
       status: 'active',
       passwordHash: hashPassword(targetPassword),
-    };
-    saveUsers(users);
+    });
+    saveUsers(withoutLegacyAdmins);
   }
 }
 
@@ -607,7 +622,7 @@ function requireAuth(
   if (payload.uid === 'env-admin' && getEnvAdminPasscode() !== '') {
     req.user = {
       id: 'env-admin',
-      username: 'admin',
+      username: PERMANENT_ADMIN_USERNAME,
       fullName: 'Administrator Utama',
       role: 'admin',
       status: 'active',
@@ -772,7 +787,7 @@ function resolveUserFromToken(token: string): UserAccount | null {
   if (payload.uid === 'env-admin' && getEnvAdminPasscode() !== '') {
     return {
       id: 'env-admin',
-      username: 'admin',
+      username: PERMANENT_ADMIN_USERNAME,
       fullName: 'Administrator Utama',
       role: 'admin',
       status: 'active',
@@ -1001,7 +1016,7 @@ export function createApiApp(): express.Express {
 
   app.post('/api/auth/bootstrap-admin', async (_req, res) => {
     res.status(403).json({
-      error: 'Akun Admin permanen sudah aktif. Silakan langsung masuk menggunakan username admin.',
+      error: 'Akun Admin permanen sudah aktif. Silakan langsung masuk menggunakan akun Admin.',
     });
   });
 
@@ -1017,26 +1032,6 @@ export function createApiApp(): express.Express {
     const cleanUser = (username ?? '').trim().toLowerCase();
     if (!cleanUser || !password) {
       res.status(400).json({ error: 'Username dan password wajib diisi.' });
-      return;
-    }
-
-    const envPass = getEnvAdminPasscode();
-    if (envPass !== '' && cleanUser === 'admin' && safeEqualStrings(password, envPass)) {
-      const envAdmin: UserAccount = {
-        id: 'env-admin',
-        username: 'admin',
-        fullName: 'Administrator Utama',
-        role: 'admin',
-        status: 'active',
-        createdAt: new Date().toISOString(),
-      };
-      const token = signToken({
-        uid: envAdmin.id,
-        username: envAdmin.username,
-        role: envAdmin.role,
-        exp: Date.now() + 12 * 3600 * 1000,
-      });
-      res.json({ token, user: envAdmin });
       return;
     }
 
@@ -1243,7 +1238,7 @@ export function createApiApp(): express.Express {
       return;
     }
     const current = users[idx];
-    if (current.username === PERMANENT_ADMIN_USERNAME) {
+    if (current.id === 'usr-admin-permanent' || current.username === PERMANENT_ADMIN_USERNAME) {
       if ((role && role !== 'admin') || (status && status !== 'active')) {
         res.status(400).json({
           error: 'Role dan status aktif akun admin permanen tidak dapat diubah.',
@@ -1252,7 +1247,7 @@ export function createApiApp(): express.Express {
       }
       if (newPassword && newPassword.trim() !== '') {
         res.status(400).json({
-          error: 'Password akun admin permanen sudah dikunci (admin123).',
+          error: 'Password akun admin permanen sudah dikunci oleh sistem.',
         });
         return;
       }
@@ -1314,7 +1309,10 @@ export function createApiApp(): express.Express {
     }
     const users = ensureUsers();
     const targetUser = users.find((u) => u.id === targetId);
-    if (targetUser?.username === PERMANENT_ADMIN_USERNAME) {
+    if (
+      targetUser?.id === 'usr-admin-permanent' ||
+      targetUser?.username === PERMANENT_ADMIN_USERNAME
+    ) {
       res.status(400).json({ error: 'Akun admin permanen tidak dapat dihapus.' });
       return;
     }
@@ -1340,8 +1338,8 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/db', requireAuth, async (req: AuthenticatedRequest, res) => {
-    if (req.user?.role !== 'admin' && req.user?.role !== 'panitia') {
-      res.status(403).json({ error: 'Akses ditolak untuk pembaruan penuh.' });
+    if (req.user?.role !== 'admin') {
+      res.status(403).json({ error: 'Hanya Admin yang dapat melakukan pembaruan penuh database.' });
       return;
     }
     const body = req.body as PorseniDatabase;
@@ -1568,9 +1566,8 @@ export function createApiApp(): express.Express {
   });
 
   app.delete('/api/participants', requireAuth, async (req: AuthenticatedRequest, res) => {
-    const role = req.user!.role;
-    if (role !== 'admin' && role !== 'panitia' && role !== 'lembaga') {
-      res.status(403).json({ error: 'Tidak memiliki izin menghapus data peserta.' });
+    if (req.user?.role !== 'admin') {
+      res.status(403).json({ error: 'Hanya Admin yang dapat menghapus data peserta.' });
       return;
     }
 
@@ -1579,7 +1576,7 @@ export function createApiApp(): express.Express {
         ? req.query.madrasahId.trim()
         : undefined;
 
-    const targetMiId = role === 'lembaga' ? req.user!.madrasahId : requestedMiId;
+    const targetMiId = requestedMiId;
     const db = ensureDb();
 
     if (!targetMiId) {
@@ -1656,16 +1653,14 @@ export function createApiApp(): express.Express {
   });
 
   app.delete('/api/participants/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
-    const role = req.user!.role;
+    if (req.user?.role !== 'admin') {
+      res.status(403).json({ error: 'Hanya Admin yang dapat menghapus data peserta.' });
+      return;
+    }
     const db = ensureDb();
     const existing = db.participants.find((p) => p.id === req.params.id);
     if (!existing) {
       res.status(404).json({ error: 'Peserta tidak ditemukan.' });
-      return;
-    }
-    const isOwnLembaga = role === 'lembaga' && req.user!.madrasahId === existing.madrasahId;
-    if (role !== 'admin' && role !== 'panitia' && !isOwnLembaga) {
-      res.status(403).json({ error: 'Tidak memiliki izin menghapus peserta ini.' });
       return;
     }
     const targetId = req.params.id;
@@ -1969,8 +1964,8 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/certificates/settings', requireAuth, async (req: AuthenticatedRequest, res) => {
-    if (req.user?.role !== 'admin' && req.user?.role !== 'panitia') {
-      res.status(403).json({ error: 'Hanya Admin atau Panitia yang dapat mengedit template piagam.' });
+    if (req.user?.role !== 'admin') {
+      res.status(403).json({ error: 'Hanya Admin yang dapat mengatur template sertifikat.' });
       return;
     }
     const certSettings = req.body as CertificateSettings;

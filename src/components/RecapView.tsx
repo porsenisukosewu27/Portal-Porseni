@@ -20,6 +20,7 @@ interface RecapViewProps {
   allowedBranchId?: string;
   canViewFullRecaps: boolean;
   canVerifyStatus: boolean;
+  canDeleteParticipants: boolean;
   onUpdateParticipant: (participantId: string, patch: Partial<Participant>) => Promise<void>;
   onDeleteParticipant: (participantId: string) => Promise<void>;
   onDeleteAllParticipants: (madrasahId?: string) => Promise<string | null>;
@@ -43,6 +44,7 @@ export default function RecapView({
   allowedBranchId,
   canViewFullRecaps,
   canVerifyStatus,
+  canDeleteParticipants,
   onUpdateParticipant,
   onDeleteParticipant,
   onDeleteAllParticipants,
@@ -802,7 +804,7 @@ export default function RecapView({
                     className="pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-xs w-60 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                   />
                 </div>
-                {canVerifyStatus && db.participants.length > 0 && (
+                {canDeleteParticipants && db.participants.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setConfirmDelete({ mode: 'all' })}
@@ -922,7 +924,7 @@ export default function RecapView({
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {canVerifyStatus && selectedMiDetail.allParticipants.length > 0 && (
+                  {canDeleteParticipants && selectedMiDetail.allParticipants.length > 0 && (
                     <button
                       type="button"
                       onClick={() =>
@@ -982,7 +984,7 @@ export default function RecapView({
                           <th className="py-3 px-2.5 w-20 text-center whitespace-nowrap">Kat</th>
                           <th className="py-3 px-3 min-w-[140px]">Materi / Anggota</th>
                           <th className="py-3 px-3 w-32 text-center whitespace-nowrap">Status</th>
-                          {canVerifyStatus && (
+                          {canDeleteParticipants && (
                             <th className="py-3 px-3 w-16 text-center whitespace-nowrap">Aksi</th>
                           )}
                         </tr>
@@ -1080,7 +1082,7 @@ export default function RecapView({
                                     </span>
                                   )}
                                 </td>
-                                {canVerifyStatus && (
+                                {canDeleteParticipants && (
                                   <td className="py-2.5 px-3 text-center whitespace-nowrap">
                                     <button
                                       type="button"
@@ -1237,7 +1239,7 @@ export default function RecapView({
                 <Printer className="w-3.5 h-3.5" />{' '}
                 {effectiveMode === 'all_participants' ? 'Cetak Rekap Peserta' : 'Cetak Roll Call'}
               </button>
-              {canVerifyStatus && db.participants.length > 0 && (
+              {canDeleteParticipants && db.participants.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setConfirmDelete({ mode: 'all' })}
@@ -1298,7 +1300,7 @@ export default function RecapView({
                     <th className="py-3 px-2.5 w-20 text-center whitespace-nowrap">Kat</th>
                     <th className="py-3 px-3 min-w-[140px]">Materi / Anggota</th>
                     <th className="py-3 px-3 w-32 text-center whitespace-nowrap">Status</th>
-                    {canVerifyStatus && (
+                    {canDeleteParticipants && (
                       <th className="py-3 px-3 w-16 text-center whitespace-nowrap">Aksi</th>
                     )}
                   </tr>
@@ -1307,7 +1309,7 @@ export default function RecapView({
                   {filteredParticipants.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={canVerifyStatus ? 14 : 13}
+                        colSpan={canDeleteParticipants ? 14 : 13}
                         className="py-12 text-center text-slate-500 text-sm"
                       >
                         {db.participants.length === 0
@@ -1419,7 +1421,7 @@ export default function RecapView({
                               </span>
                             )}
                           </td>
-                          {canVerifyStatus && (
+                          {canDeleteParticipants && (
                             <td className="py-2.5 px-3 text-center whitespace-nowrap">
                               <button
                                 type="button"
@@ -1443,7 +1445,7 @@ export default function RecapView({
       )}
 
       {/* Modal Konfirmasi Hapus Semua Data Siswa */}
-      {confirmDelete && (
+      {canDeleteParticipants && confirmDelete && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 space-y-4 shadow-lg">
             <div className="flex items-start gap-3">

@@ -32,6 +32,7 @@ import {
   parseCollectiveExcelFile,
   type ExcelParseSummary,
 } from '../utils/excelRegistration.ts';
+import { canDeleteParticipant } from '../utils/roles.ts';
 import { validateJuknisEntry } from '../utils/scoring.ts';
 
 export interface BatchParticipantEntry {
@@ -93,6 +94,7 @@ export default function RegistrationView({
   onUpdateMadrasah,
 }: RegistrationViewProps) {
   const isLembaga = currentUser.role === 'lembaga';
+  const canDeleteParticipants = canDeleteParticipant(currentUser.role);
   const lockedMiId = isLembaga ? currentUser.madrasahId : undefined;
   const [selectedMiId, setSelectedMiId] = useState<string>(
     lockedMiId ?? db.madrasahs[0]?.id ?? ''
@@ -1804,7 +1806,7 @@ export default function RegistrationView({
                 className="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-48"
               />
             </div>
-            {miParticipants.length > 0 && (
+            {canDeleteParticipants && miParticipants.length > 0 && (
               <button
                 type="button"
                 onClick={() => setConfirmDeleteAllMi(true)}
@@ -1833,7 +1835,7 @@ export default function RegistrationView({
                   <th className="py-2.5 px-3">NISN · TTL · Kls</th>
                   <th className="py-2.5 px-3">Kelengkapan Berkas</th>
                   <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 pl-3 text-right">Aksi</th>
+                  {canDeleteParticipants && <th className="py-2.5 pl-3 text-right">Aksi</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
@@ -1904,16 +1906,18 @@ export default function RegistrationView({
                           <span className="text-amber-700">Terdaftar</span>
                         )}
                       </td>
-                      <td className="py-2.5 pl-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => void onDeleteParticipant(p.id)}
-                          className="text-xs text-slate-400 hover:text-red-600 cursor-pointer"
-                          title="Hapus peserta"
-                        >
-                          Hapus
-                        </button>
-                      </td>
+                      {canDeleteParticipants && (
+                        <td className="py-2.5 pl-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => void onDeleteParticipant(p.id)}
+                            className="text-xs text-slate-400 hover:text-red-600 cursor-pointer"
+                            title="Hapus peserta"
+                          >
+                            Hapus
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -2071,7 +2075,7 @@ export default function RegistrationView({
       )}
 
       {/* Modal Konfirmasi Hapus Semua Siswa MI */}
-      {confirmDeleteAllMi && selectedMi && (
+      {canDeleteParticipants && confirmDeleteAllMi && selectedMi && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 space-y-4 shadow-lg">
             <div className="flex items-start gap-3">

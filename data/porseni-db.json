@@ -1292,5 +1292,66 @@
       "stampOpacity": 88,
       "accentColor": "#114b3c"
     }
-  }
+  },
+  "revision": 3,
+  "cardSettings": {
+    "designStyle": "porseni_2027",
+    "putraColor": "#14452f",
+    "putriColor": "#8e1116",
+    "headerSubtitle": "PORSENI MI",
+    "mainTitle": "SUKOSEWU",
+    "yearBadgeText": "TAHUN 2027",
+    "dateRangeText": "26 - 30 JANUARI 2027",
+    "watermarkLine1": "PORSENI MI",
+    "watermarkLine2": "KECAMATAN SUKOSEWU",
+    "watermarkLine3": "TAHUN 2027",
+    "showLogo": true,
+    "logoDataUrl": "/assets/aistudio/PORSENI_MI__4__8607435d.png",
+    "showWatermark": true,
+    "showPhotoBox": false,
+    "showNisnGrade": false,
+    "showMaterialOrTeam": false,
+    "showBibNumber": false,
+    "cardFooterNote": ""
+  },
+  "championships": {},
+  "scheduleItems": [
+    {
+      "no": 1,
+      "kegiatan": "Pendaftaran secara online",
+      "waktu": "2 – 20 Januari 2027"
+    },
+    {
+      "no": 2,
+      "kegiatan": "Pengumpulan berkas & verifikasi administrasi",
+      "waktu": "20 Januari 2027"
+    },
+    {
+      "no": 3,
+      "kegiatan": "Technical Meeting (TM) & Pengambilan Nomor Undian",
+      "waktu": "20 Januari 2027"
+    },
+    {
+      "no": 4,
+      "kegiatan": "Pembukaan Porseni MI Kecamatan Sukosewu",
+      "waktu": "26 Januari 2027"
+    },
+    {
+      "no": 5,
+      "kegiatan": "Pelaksanaan Lomba Cabang Olahraga (Hari 1 & 2)",
+      "waktu": "26 – 27 Januari 2027"
+    },
+    {
+      "no": 6,
+      "kegiatan": "Pelaksanaan Lomba Cabang Seni",
+      "waktu": "28 Januari 2027"
+    },
+    {
+      "no": 7,
+      "kegiatan": "Pengumuman Juara Umum & Penutupan",
+      "waktu": "30 Januari 2027"
+    }
+  ],
+  "branchSchedules": {},
+  "updatedAt": "2026-12-03T00:53:33.385Z"
 }

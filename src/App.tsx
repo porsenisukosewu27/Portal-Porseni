@@ -51,6 +51,7 @@ import type {
 } from './types.ts';
 import {
   ROLE_LABELS,
+  canDeleteParticipant,
   canEditCertificateTemplate,
   canEditSkDocument,
   canVerifyParticipantStatus,
@@ -380,6 +381,10 @@ export default function App() {
   }
 
   async function handleDeleteParticipant(participantId: string) {
+    if (currentUser?.role !== 'admin') {
+      setSyncError('Hanya Admin yang dapat menghapus data peserta.');
+      return;
+    }
     const prevDb = db;
     const prevStandings = serverStandings;
     const prevResults = serverBranchResults;
@@ -409,6 +414,9 @@ export default function App() {
   }
 
   async function handleDeleteAllParticipants(madrasahId?: string): Promise<string | null> {
+    if (currentUser?.role !== 'admin') {
+      return 'Hanya Admin yang dapat menghapus data peserta.';
+    }
     const prevDb = db;
     const prevStandings = serverStandings;
     const prevResults = serverBranchResults;
@@ -896,6 +904,7 @@ export default function App() {
                   allowedBranchId={currentUser.branchId}
                   canViewFullRecaps={currentUser.role === 'admin' || currentUser.role === 'panitia'}
                   canVerifyStatus={canVerifyParticipantStatus(currentUser.role)}
+                  canDeleteParticipants={canDeleteParticipant(currentUser.role)}
                   onUpdateParticipant={handleUpdateParticipant}
                   onDeleteParticipant={handleDeleteParticipant}
                   onDeleteAllParticipants={handleDeleteAllParticipants}

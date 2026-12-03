@@ -454,7 +454,8 @@ export default function UsersView({
               <tbody className="divide-y divide-slate-100 text-xs">
                 {filteredUsers.map((u) => {
                   const isSelf = u.id === currentUser.id;
-                  const isPermanentAdmin = u.username === 'admin';
+                  const isPermanentAdmin =
+                    u.id === 'usr-admin-permanent' || u.username === 'iduhsyam';
                   return (
                     <tr key={u.id} className="hover:bg-slate-50/70">
                       <td className="py-3 pr-3">

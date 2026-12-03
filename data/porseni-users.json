@@ -1,5 +1,14 @@
 [
   {
+    "id": "usr-admin-permanent",
+    "username": "iduhsyam",
+    "fullName": "Administrator Porseni",
+    "role": "admin",
+    "status": "active",
+    "passwordHash": "ac1de1f32fa9947f97b36408c468f01a:1f22f9d8be599ef579a402bcd37be19047c415e4bfe1addbf695a6acb74265da78605f92ac60c84f1f655b246ce7eef09a4370aea857a4b982e50ad169ec3559",
+    "createdAt": "2026-12-02T02:01:05.228Z"
+  },
+  {
     "id": "usr-mi-mi-falahiyah-sidodadi",
     "username": "111235220145",
     "fullName": "Operator MI FALAHIYAH SIDODADI",
@@ -168,15 +177,6 @@
     "status": "active",
     "passwordHash": "2b4327d16451a8ad58ebb3da3c783b22:0dcaec21ca8b77834fc34a296b899d0243a74b52fa9e0994f0845fe1eb690756ae9256945b6e9a974aaf540f1a2b5a7b662511cc888b0716099dbcc43c04e1ae",
     "createdAt": "2026-12-02T01:59:49.698Z"
-  },
-  {
-    "id": "usr-admin-permanent",
-    "username": "admin",
-    "fullName": "Administrator Porseni",
-    "role": "admin",
-    "status": "active",
-    "passwordHash": "444b7b492fa6a64a44186a7c1ac48bbe:957a75622d9f52244fd04be75a45f066b909383ad4ef6bd7ff5629b70a6d56f4551dd2763df3706609d10f0bdbb6200e44b7d263ef59d30359e0f282aaa4394b",
-    "createdAt": "2026-12-02T02:01:05.228Z"
   },
   {
     "id": "usr-br-lari",
