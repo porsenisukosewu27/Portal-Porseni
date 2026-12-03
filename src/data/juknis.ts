@@ -48,6 +48,10 @@ export const DEFAULT_CERTIFICATE_SETTINGS: CertificateSettings = {
   peserta: {
     designStyle: 'peserta_ribbon',
     showKemenagLogo: true,
+    kemenagLogoDataUrl: '',
+    kemenagLogoSizePx: 44,
+    kemenagLogoOffsetX: 0,
+    kemenagLogoOffsetY: 0,
     kemenagLine1: 'KEMENTERIAN AGAMA REPUBLIK INDONESIA',
     kemenagLine2: 'KELOMPOK KERJA MADRASAH IBTIDAIYAH (KKMI)',
     kemenagLine3: 'KECAMATAN SUKOSEWU KABUPATEN BOJONEGORO',
@@ -69,8 +73,14 @@ export const DEFAULT_CERTIFICATE_SETTINGS: CertificateSettings = {
     showSecondSigner: false,
     secondSignerRole: 'Ketua Panitia Pelaksana (KKG MI)',
     secondSignerName: 'Ahmad Zainuddin, S.Pd.I',
+    showPorseniLogo: true,
     logoDataUrl: PORSENI_LOGO_URL,
     logoSizePx: 88,
+    logoOffsetX: 0,
+    logoOffsetY: 0,
+    showBackgroundLogo: true,
+    backgroundLogoOpacity: 9,
+    backgroundLogoSizePx: 320,
     signatureMode: 'builtin',
     signatureScale: 100,
     stampMode: 'builtin',
@@ -79,7 +89,11 @@ export const DEFAULT_CERTIFICATE_SETTINGS: CertificateSettings = {
   },
   juara: {
     designStyle: 'juara_geometric',
-    showKemenagLogo: false,
+    showKemenagLogo: true,
+    kemenagLogoDataUrl: '',
+    kemenagLogoSizePx: 40,
+    kemenagLogoOffsetX: 0,
+    kemenagLogoOffsetY: 0,
     kemenagLine1: 'KEMENTERIAN AGAMA REPUBLIK INDONESIA',
     kemenagLine2: 'KELOMPOK KERJA MADRASAH IBTIDAIYAH (KKMI)',
     kemenagLine3: 'KECAMATAN SUKOSEWU KABUPATEN BOJONEGORO',
@@ -101,8 +115,14 @@ export const DEFAULT_CERTIFICATE_SETTINGS: CertificateSettings = {
     showSecondSigner: false,
     secondSignerRole: 'Ketua Panitia Pelaksana (KKG MI)',
     secondSignerName: 'Ahmad Zainuddin, S.Pd.I',
+    showPorseniLogo: true,
     logoDataUrl: PORSENI_LOGO_URL,
     logoSizePx: 108,
+    logoOffsetX: 0,
+    logoOffsetY: 0,
+    showBackgroundLogo: true,
+    backgroundLogoOpacity: 9,
+    backgroundLogoSizePx: 320,
     signatureMode: 'builtin',
     signatureScale: 100,
     stampMode: 'builtin',
@@ -110,6 +130,87 @@ export const DEFAULT_CERTIFICATE_SETTINGS: CertificateSettings = {
     accentColor: '#114b3c',
   },
 };
+
+function clampFiniteNumber(val: unknown, fallback: number, min: number, max: number): number {
+  const num = typeof val === 'number' ? val : Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, num));
+}
+
+export function normalizeCertificateTemplateConfig(
+  raw: Partial<CertificateSettings['peserta']> | undefined,
+  defaults: CertificateSettings['peserta']
+): CertificateSettings['peserta'] {
+  const hasDualLogoSchema = Boolean(raw && typeof raw === 'object' && 'showPorseniLogo' in raw);
+  const merged = {
+    ...defaults,
+    ...(raw && typeof raw === 'object' ? raw : {}),
+  };
+  return {
+    ...merged,
+    showKemenagLogo: hasDualLogoSchema
+      ? typeof merged.showKemenagLogo === 'boolean'
+        ? merged.showKemenagLogo
+        : defaults.showKemenagLogo
+      : true,
+    kemenagLogoDataUrl:
+      typeof merged.kemenagLogoDataUrl === 'string' ? merged.kemenagLogoDataUrl : '',
+    kemenagLogoSizePx: clampFiniteNumber(
+      merged.kemenagLogoSizePx,
+      defaults.kemenagLogoSizePx,
+      20,
+      200
+    ),
+    kemenagLogoOffsetX: clampFiniteNumber(
+      merged.kemenagLogoOffsetX,
+      defaults.kemenagLogoOffsetX,
+      -420,
+      420
+    ),
+    kemenagLogoOffsetY: clampFiniteNumber(
+      merged.kemenagLogoOffsetY,
+      defaults.kemenagLogoOffsetY,
+      -260,
+      260
+    ),
+    showPorseniLogo:
+      typeof merged.showPorseniLogo === 'boolean'
+        ? merged.showPorseniLogo
+        : defaults.showPorseniLogo,
+    logoDataUrl:
+      typeof merged.logoDataUrl === 'string' && merged.logoDataUrl.trim()
+        ? merged.logoDataUrl
+        : defaults.logoDataUrl,
+    logoSizePx: clampFiniteNumber(merged.logoSizePx, defaults.logoSizePx, 24, 220),
+    logoOffsetX: clampFiniteNumber(merged.logoOffsetX, defaults.logoOffsetX, -420, 420),
+    logoOffsetY: clampFiniteNumber(merged.logoOffsetY, defaults.logoOffsetY, -260, 260),
+    showBackgroundLogo:
+      typeof merged.showBackgroundLogo === 'boolean'
+        ? merged.showBackgroundLogo
+        : defaults.showBackgroundLogo,
+    backgroundLogoOpacity: clampFiniteNumber(
+      merged.backgroundLogoOpacity,
+      defaults.backgroundLogoOpacity,
+      1,
+      45
+    ),
+    backgroundLogoSizePx: clampFiniteNumber(
+      merged.backgroundLogoSizePx,
+      defaults.backgroundLogoSizePx,
+      120,
+      560
+    ),
+  };
+}
+
+export function normalizeCertificateSettings(
+  raw?: Partial<CertificateSettings> | null
+): CertificateSettings {
+  return {
+    peserta: normalizeCertificateTemplateConfig(raw?.peserta, DEFAULT_CERTIFICATE_SETTINGS.peserta),
+    juara: normalizeCertificateTemplateConfig(raw?.juara, DEFAULT_CERTIFICATE_SETTINGS.juara),
+  };
+}
 
 export const DEFAULT_PARTICIPANT_CARD_SETTINGS: ParticipantCardSettings = {
   designStyle: 'porseni_2027',

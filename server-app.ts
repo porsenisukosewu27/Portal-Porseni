@@ -14,6 +14,7 @@ import {
   PORSENI_EVENT_INFO,
   getBranchAccountUsername,
   getBranchById,
+  normalizeCertificateSettings,
 } from './src/data/juknis.ts';
 import { createInitialSeedDatabase } from './src/data/seed.ts';
 import type {
@@ -351,9 +352,7 @@ function ensureDb(): PorseniDatabase {
     if (typeof parsed.revision !== 'number' || parsed.revision < 1) {
       parsed.revision = Math.max(1, localKvRev.dbRev || 1);
     }
-    if (!parsed.certSettings) {
-      parsed.certSettings = DEFAULT_CERTIFICATE_SETTINGS;
-    }
+    parsed.certSettings = normalizeCertificateSettings(parsed.certSettings);
     if (!parsed.cardSettings) {
       parsed.cardSettings = DEFAULT_PARTICIPANT_CARD_SETTINGS;
     } else {
@@ -1968,9 +1967,16 @@ export function createApiApp(): express.Express {
       res.status(403).json({ error: 'Hanya Admin yang dapat mengatur template sertifikat.' });
       return;
     }
-    const certSettings = req.body as CertificateSettings;
+    const body = req.body as Partial<CertificateSettings>;
+    if (!body || typeof body !== 'object') {
+      res.status(400).json({ error: 'Pengaturan sertifikat tidak valid.' });
+      return;
+    }
     const db = ensureDb();
-    db.certSettings = certSettings;
+    db.certSettings = normalizeCertificateSettings({
+      ...(db.certSettings ?? DEFAULT_CERTIFICATE_SETTINGS),
+      ...body,
+    });
     await commitDbUpdate(db, req.user, 'Memperbarui template E-Sertifikat');
     res.json(buildSanitizedDbForUser(db, req.user!));
   });

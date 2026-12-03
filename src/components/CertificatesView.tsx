@@ -1,5 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   Award,
   Image as ImageIcon,
   PenTool,
@@ -18,6 +23,7 @@ import {
   UPLOADED_PIAGAM_JUARA_REF,
   UPLOADED_PIAGAM_PESERTA_REF,
   getBranchById,
+  normalizeCertificateSettings,
 } from '../data/juknis.ts';
 import type {
   CertDesignStyle,
@@ -61,9 +67,20 @@ function readFileAsDataUrl(file: File, onLoaded: (url: string) => void) {
   reader.readAsDataURL(file);
 }
 
-function BuiltinKemenagCrest({ className = 'w-11 h-11' }: { className?: string }) {
+function BuiltinKemenagCrest({
+  className = 'w-11 h-11',
+  style,
+}: {
+  className?: string;
+  style?: CSSProperties;
+}) {
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-label="Lambang Kementerian Agama">
+    <svg
+      viewBox="0 0 100 100"
+      className={className}
+      style={style}
+      aria-label="Lambang Kementerian Agama"
+    >
       <polygon
         points="50,4 93,34 77,88 23,88 7,34"
         fill="#15803d"
@@ -79,6 +96,42 @@ function BuiltinKemenagCrest({ className = 'w-11 h-11' }: { className?: string }
         IKHLAS BERAMAL
       </text>
     </svg>
+  );
+}
+
+function renderKemenagLogoVisual(cfg: CertificateTemplateConfig) {
+  const size = cfg.kemenagLogoSizePx || 44;
+  if (cfg.kemenagLogoDataUrl) {
+    return (
+      <img
+        src={cfg.kemenagLogoDataUrl}
+        alt="Logo Kementerian Agama"
+        style={{ height: `${size}px` }}
+        className="w-auto object-contain"
+      />
+    );
+  }
+  return <BuiltinKemenagCrest className="" style={{ width: `${size}px`, height: `${size}px` }} />;
+}
+
+function renderPorseniWatermark(cfg: CertificateTemplateConfig) {
+  if (!cfg.showBackgroundLogo) return null;
+  return (
+    <div
+      className="absolute inset-0 flex items-center justify-center pointer-events-none select-none z-[1]"
+      aria-hidden="true"
+    >
+      <img
+        src={cfg.logoDataUrl || PORSENI_LOGO_URL}
+        alt=""
+        style={{
+          width: `${cfg.backgroundLogoSizePx}px`,
+          height: `${cfg.backgroundLogoSizePx}px`,
+          opacity: cfg.backgroundLogoOpacity / 100,
+        }}
+        className="object-contain"
+      />
+    </div>
   );
 }
 
@@ -242,27 +295,81 @@ export default function CertificatesView({
   const [showRefModal, setShowRefModal] = useState<boolean>(false);
 
   const effectiveMiFilter = lockedMadrasahId ?? miFilter;
-  const settings: CertificateSettings = db.certSettings ?? DEFAULT_CERTIFICATE_SETTINGS;
+  const normalizedServerSettings = useMemo(
+    () => normalizeCertificateSettings(db.certSettings),
+    [db.certSettings]
+  );
+
+  const [draftSettings, setDraftSettings] = useState<CertificateSettings>(normalizedServerSettings);
+  const draftRef = useRef<CertificateSettings>(normalizedServerSettings);
+  const saveTimerRef = useRef<number | null>(null);
+  const hasPendingLocalSaveRef = useRef(false);
+
+  useEffect(() => {
+    if (hasPendingLocalSaveRef.current) return;
+    draftRef.current = normalizedServerSettings;
+    setDraftSettings(normalizedServerSettings);
+  }, [normalizedServerSettings]);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+        if (hasPendingLocalSaveRef.current && canEditTemplate) {
+          hasPendingLocalSaveRef.current = false;
+          void onSaveCertSettings(draftRef.current);
+        }
+      }
+    };
+  }, [canEditTemplate, onSaveCertSettings]);
+
+  const settings: CertificateSettings = draftSettings;
   const activeCfg: CertificateTemplateConfig = settings[certMode];
 
-  function updateActiveConfig(patch: Partial<CertificateTemplateConfig>) {
+  function updateActiveConfig(patch: Partial<CertificateTemplateConfig>, immediate = false) {
     if (!canEditTemplate) return;
-    const nextSettings: CertificateSettings = {
-      ...settings,
+    const nextSettings = normalizeCertificateSettings({
+      ...draftRef.current,
       [certMode]: {
-        ...activeCfg,
+        ...draftRef.current[certMode],
         ...patch,
       },
-    };
-    void onSaveCertSettings(nextSettings);
+    });
+    draftRef.current = nextSettings;
+    setDraftSettings(nextSettings);
+
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+
+    if (immediate) {
+      hasPendingLocalSaveRef.current = false;
+      void onSaveCertSettings(nextSettings);
+    } else {
+      hasPendingLocalSaveRef.current = true;
+      saveTimerRef.current = window.setTimeout(() => {
+        saveTimerRef.current = null;
+        hasPendingLocalSaveRef.current = false;
+        void onSaveCertSettings(draftRef.current);
+      }, 260);
+    }
   }
 
   function resetCurrentTemplate() {
     if (!canEditTemplate) return;
-    const nextSettings: CertificateSettings = {
-      ...settings,
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    hasPendingLocalSaveRef.current = false;
+    const nextSettings = normalizeCertificateSettings({
+      ...draftRef.current,
       [certMode]: DEFAULT_CERTIFICATE_SETTINGS[certMode],
-    };
+    });
+    draftRef.current = nextSettings;
+    setDraftSettings(nextSettings);
     void onSaveCertSettings(nextSettings);
   }
 
@@ -690,70 +797,523 @@ export default function CertificatesView({
           )}
 
           {editorTab === 'logo' && (
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 text-xs items-start">
-              <div className="md:col-span-4 space-y-3">
-                <div className="font-semibold text-slate-700">Logo Utama Porseni</div>
-                <div className="flex items-center gap-4">
-                  <div className="w-20 h-20 border border-slate-200 rounded-lg p-2 bg-slate-50 flex items-center justify-center shrink-0">
-                    <img
-                      src={activeCfg.logoDataUrl || PORSENI_LOGO_URL}
-                      alt="Logo Preview"
-                      className="w-full h-full object-contain"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-semibold cursor-pointer">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>Ganti Logo (Upload)</span>
+            <div className="space-y-5 text-xs">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+                {/* Logo 1: Logo Porseni */}
+                <div className="border border-slate-200 rounded-xl p-4 space-y-3.5 bg-slate-50/40">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-2 font-bold text-slate-800 text-sm cursor-pointer">
                       <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          readFileAsDataUrl(file, (url) => updateActiveConfig({ logoDataUrl: url }));
-                        }}
+                        type="checkbox"
+                        checked={activeCfg.showPorseniLogo}
+                        onChange={(e) =>
+                          updateActiveConfig({ showPorseniLogo: e.target.checked }, true)
+                        }
+                        className="accent-emerald-700"
                       />
+                      <span>1. Logo Porseni</span>
                     </label>
-                    <div>
-                      <button
-                        type="button"
-                        onClick={() => updateActiveConfig({ logoDataUrl: PORSENI_LOGO_URL })}
-                        className="text-slate-600 hover:text-slate-900 underline cursor-pointer"
-                      >
-                        Pakai Logo Resmi 2027
-                      </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateActiveConfig(
+                          {
+                            logoSizePx: DEFAULT_CERTIFICATE_SETTINGS[certMode].logoSizePx,
+                            logoOffsetX: 0,
+                            logoOffsetY: 0,
+                          },
+                          true
+                        )
+                      }
+                      className="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 rounded-md font-medium inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" /> Reset Posisi &amp; Ukuran
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-4">
+                    <div className="w-20 h-20 border border-slate-200 rounded-lg p-2 bg-white flex items-center justify-center shrink-0">
+                      <img
+                        src={activeCfg.logoDataUrl || PORSENI_LOGO_URL}
+                        alt="Preview Logo Porseni"
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-semibold cursor-pointer">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Ganti Logo Porseni</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            readFileAsDataUrl(file, (url) =>
+                              updateActiveConfig({ logoDataUrl: url, showPorseniLogo: true }, true)
+                            );
+                          }}
+                        />
+                      </label>
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => updateActiveConfig({ logoDataUrl: PORSENI_LOGO_URL }, true)}
+                          className="text-slate-600 hover:text-slate-900 underline cursor-pointer"
+                        >
+                          Pakai Logo Porseni Resmi 2027
+                        </button>
+                      </div>
                     </div>
                   </div>
+
+                  {/* Size Porseni */}
+                  <div className="space-y-1.5 pt-1 border-t border-slate-200/70">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-slate-700">
+                        Ukuran Logo Porseni (Besar / Kecil)
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateActiveConfig(
+                              { logoSizePx: Math.max(24, activeCfg.logoSizePx - 4) },
+                              true
+                            )
+                          }
+                          className="w-6 h-6 rounded border border-slate-300 bg-white hover:bg-slate-100 font-bold text-slate-700 cursor-pointer"
+                          title="Perkecil"
+                        >
+                          -
+                        </button>
+                        <span className="font-mono-num font-semibold text-slate-800 min-w-[46px] text-center">
+                          {activeCfg.logoSizePx} px
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateActiveConfig(
+                              { logoSizePx: Math.min(220, activeCfg.logoSizePx + 4) },
+                              true
+                            )
+                          }
+                          className="w-6 h-6 rounded border border-slate-300 bg-white hover:bg-slate-100 font-bold text-slate-700 cursor-pointer"
+                          title="Perbesar"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={24}
+                      max={220}
+                      value={activeCfg.logoSizePx}
+                      onChange={(e) => updateActiveConfig({ logoSizePx: Number(e.target.value) })}
+                      className="w-full accent-emerald-700"
+                    />
+                  </div>
+
+                  {/* X Position Porseni */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-slate-700">
+                        Geser Kiri / Kanan ({activeCfg.logoOffsetX > 0 ? `+${activeCfg.logoOffsetX}` : activeCfg.logoOffsetX} px)
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateActiveConfig(
+                              { logoOffsetX: Math.max(-380, activeCfg.logoOffsetX - 10) },
+                              true
+                            )
+                          }
+                          className="px-1.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center gap-0.5 cursor-pointer"
+                          title="Geser Kiri"
+                        >
+                          <ArrowLeft className="w-3 h-3" /> Kiri
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateActiveConfig({ logoOffsetX: 0 }, true)}
+                          className="px-1.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 font-mono-num cursor-pointer"
+                          title="Reset X"
+                        >
+                          0
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateActiveConfig(
+                              { logoOffsetX: Math.min(380, activeCfg.logoOffsetX + 10) },
+                              true
+                            )
+                          }
+                          className="px-1.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center gap-0.5 cursor-pointer"
+                          title="Geser Kanan"
+                        >
+                          Kanan <ArrowRight className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={-380}
+                      max={380}
+                      value={activeCfg.logoOffsetX}
+                      onChange={(e) => updateActiveConfig({ logoOffsetX: Number(e.target.value) })}
+                      className="w-full accent-emerald-700"
+                    />
+                  </div>
+
+                  {/* Y Position Porseni */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-slate-700">
+                        Geser Atas / Bawah ({activeCfg.logoOffsetY > 0 ? `+${activeCfg.logoOffsetY}` : activeCfg.logoOffsetY} px)
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateActiveConfig(
+                              { logoOffsetY: Math.max(-240, activeCfg.logoOffsetY - 10) },
+                              true
+                            )
+                          }
+                          className="px-1.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center gap-0.5 cursor-pointer"
+                          title="Geser Atas"
+                        >
+                          <ArrowUp className="w-3 h-3" /> Atas
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateActiveConfig({ logoOffsetY: 0 }, true)}
+                          className="px-1.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 font-mono-num cursor-pointer"
+                          title="Reset Y"
+                        >
+                          0
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateActiveConfig(
+                              { logoOffsetY: Math.min(240, activeCfg.logoOffsetY + 10) },
+                              true
+                            )
+                          }
+                          className="px-1.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center gap-0.5 cursor-pointer"
+                          title="Geser Bawah"
+                        >
+                          Bawah <ArrowDown className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={-240}
+                      max={240}
+                      value={activeCfg.logoOffsetY}
+                      onChange={(e) => updateActiveConfig({ logoOffsetY: Number(e.target.value) })}
+                      className="w-full accent-emerald-700"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Ukuran Logo ({activeCfg.logoSizePx} px)
-                  </label>
-                  <input
-                    type="range"
-                    min={56}
-                    max={150}
-                    value={activeCfg.logoSizePx}
-                    onChange={(e) => updateActiveConfig({ logoSizePx: Number(e.target.value) })}
-                    className="w-full accent-emerald-700"
-                  />
+
+                {/* Logo 2: Logo Kemenag */}
+                <div className="border border-slate-200 rounded-xl p-4 space-y-3.5 bg-slate-50/40">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-2 font-bold text-slate-800 text-sm cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={activeCfg.showKemenagLogo}
+                        onChange={(e) =>
+                          updateActiveConfig({ showKemenagLogo: e.target.checked }, true)
+                        }
+                        className="accent-emerald-700"
+                      />
+                      <span>2. Logo Kemenag</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateActiveConfig(
+                          {
+                            kemenagLogoSizePx: DEFAULT_CERTIFICATE_SETTINGS[certMode].kemenagLogoSizePx,
+                            kemenagLogoOffsetX: 0,
+                            kemenagLogoOffsetY: 0,
+                          },
+                          true
+                        )
+                      }
+                      className="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 rounded-md font-medium inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" /> Reset Posisi &amp; Ukuran
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-4">
+                    <div className="w-20 h-20 border border-slate-200 rounded-lg p-2 bg-white flex items-center justify-center shrink-0">
+                      {activeCfg.kemenagLogoDataUrl ? (
+                        <img
+                          src={activeCfg.kemenagLogoDataUrl}
+                          alt="Preview Logo Kemenag"
+                          className="w-full h-full object-contain"
+                        />
+                      ) : (
+                        <BuiltinKemenagCrest className="w-12 h-12" />
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-semibold cursor-pointer">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Ganti Logo Kemenag</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            readFileAsDataUrl(file, (url) =>
+                              updateActiveConfig(
+                                { kemenagLogoDataUrl: url, showKemenagLogo: true },
+                                true
+                              )
+                            );
+                          }}
+                        />
+                      </label>
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => updateActiveConfig({ kemenagLogoDataUrl: '' }, true)}
+                          className="text-slate-600 hover:text-slate-900 underline cursor-pointer"
+                        >
+                          Pakai Lambang Kemenag Default
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Size Kemenag */}
+                  <div className="space-y-1.5 pt-1 border-t border-slate-200/70">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-slate-700">
+                        Ukuran Logo Kemenag (Besar / Kecil)
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateActiveConfig(
+                              { kemenagLogoSizePx: Math.max(20, activeCfg.kemenagLogoSizePx - 4) },
+                              true
+                            )
+                          }
+                          className="w-6 h-6 rounded border border-slate-300 bg-white hover:bg-slate-100 font-bold text-slate-700 cursor-pointer"
+                          title="Perkecil"
+                        >
+                          -
+                        </button>
+                        <span className="font-mono-num font-semibold text-slate-800 min-w-[46px] text-center">
+                          {activeCfg.kemenagLogoSizePx} px
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateActiveConfig(
+                              { kemenagLogoSizePx: Math.min(200, activeCfg.kemenagLogoSizePx + 4) },
+                              true
+                            )
+                          }
+                          className="w-6 h-6 rounded border border-slate-300 bg-white hover:bg-slate-100 font-bold text-slate-700 cursor-pointer"
+                          title="Perbesar"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={20}
+                      max={200}
+                      value={activeCfg.kemenagLogoSizePx}
+                      onChange={(e) =>
+                        updateActiveConfig({ kemenagLogoSizePx: Number(e.target.value) })
+                      }
+                      className="w-full accent-emerald-700"
+                    />
+                  </div>
+
+                  {/* X Position Kemenag */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-slate-700">
+                        Geser Kiri / Kanan ({activeCfg.kemenagLogoOffsetX > 0 ? `+${activeCfg.kemenagLogoOffsetX}` : activeCfg.kemenagLogoOffsetX} px)
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateActiveConfig(
+                              { kemenagLogoOffsetX: Math.max(-380, activeCfg.kemenagLogoOffsetX - 10) },
+                              true
+                            )
+                          }
+                          className="px-1.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center gap-0.5 cursor-pointer"
+                          title="Geser Kiri"
+                        >
+                          <ArrowLeft className="w-3 h-3" /> Kiri
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateActiveConfig({ kemenagLogoOffsetX: 0 }, true)}
+                          className="px-1.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 font-mono-num cursor-pointer"
+                          title="Reset X"
+                        >
+                          0
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateActiveConfig(
+                              { kemenagLogoOffsetX: Math.min(380, activeCfg.kemenagLogoOffsetX + 10) },
+                              true
+                            )
+                          }
+                          className="px-1.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center gap-0.5 cursor-pointer"
+                          title="Geser Kanan"
+                        >
+                          Kanan <ArrowRight className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={-380}
+                      max={380}
+                      value={activeCfg.kemenagLogoOffsetX}
+                      onChange={(e) =>
+                        updateActiveConfig({ kemenagLogoOffsetX: Number(e.target.value) })
+                      }
+                      className="w-full accent-emerald-700"
+                    />
+                  </div>
+
+                  {/* Y Position Kemenag */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-slate-700">
+                        Geser Atas / Bawah ({activeCfg.kemenagLogoOffsetY > 0 ? `+${activeCfg.kemenagLogoOffsetY}` : activeCfg.kemenagLogoOffsetY} px)
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateActiveConfig(
+                              { kemenagLogoOffsetY: Math.max(-240, activeCfg.kemenagLogoOffsetY - 10) },
+                              true
+                            )
+                          }
+                          className="px-1.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center gap-0.5 cursor-pointer"
+                          title="Geser Atas"
+                        >
+                          <ArrowUp className="w-3 h-3" /> Atas
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateActiveConfig({ kemenagLogoOffsetY: 0 }, true)}
+                          className="px-1.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 font-mono-num cursor-pointer"
+                          title="Reset Y"
+                        >
+                          0
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateActiveConfig(
+                              { kemenagLogoOffsetY: Math.min(240, activeCfg.kemenagLogoOffsetY + 10) },
+                              true
+                            )
+                          }
+                          className="px-1.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center gap-0.5 cursor-pointer"
+                          title="Geser Bawah"
+                        >
+                          Bawah <ArrowDown className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={-240}
+                      max={240}
+                      value={activeCfg.kemenagLogoOffsetY}
+                      onChange={(e) =>
+                        updateActiveConfig({ kemenagLogoOffsetY: Number(e.target.value) })
+                      }
+                      className="w-full accent-emerald-700"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="md:col-span-8 space-y-3">
-                <label className="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={activeCfg.showKemenagLogo}
-                    onChange={(e) => updateActiveConfig({ showKemenagLogo: e.target.checked })}
-                    className="accent-emerald-700"
-                  />
-                  <span>Tampilkan Lambang &amp; Kop Kementerian Agama / KKMI di bagian atas</span>
-                </label>
+              {/* Watermark & Kop Section */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                <div className="lg:col-span-5 border border-slate-200 rounded-xl p-4 space-y-3 bg-slate-50/40">
+                  <label className="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={activeCfg.showBackgroundLogo}
+                      onChange={(e) =>
+                        updateActiveConfig({ showBackgroundLogo: e.target.checked }, true)
+                      }
+                      className="accent-emerald-700"
+                    />
+                    <span>Logo Latar Belakang Transparan (Logo Porseni)</span>
+                  </label>
+                  <p className="text-[11px] text-slate-500">
+                    Menampilkan Logo Porseni secara transparan di bagian tengah latar belakang piagam.
+                  </p>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between font-semibold text-slate-700">
+                      <span>Transparansi Latar</span>
+                      <span className="font-mono-num">{activeCfg.backgroundLogoOpacity}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={2}
+                      max={35}
+                      value={activeCfg.backgroundLogoOpacity}
+                      onChange={(e) =>
+                        updateActiveConfig({ backgroundLogoOpacity: Number(e.target.value) })
+                      }
+                      className="w-full accent-emerald-700"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between font-semibold text-slate-700">
+                      <span>Ukuran Logo Latar Belakang</span>
+                      <span className="font-mono-num">{activeCfg.backgroundLogoSizePx} px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={140}
+                      max={520}
+                      value={activeCfg.backgroundLogoSizePx}
+                      onChange={(e) =>
+                        updateActiveConfig({ backgroundLogoSizePx: Number(e.target.value) })
+                      }
+                      className="w-full accent-emerald-700"
+                    />
+                  </div>
+                </div>
 
-                <div className="grid grid-cols-1 gap-2.5">
+                <div className="lg:col-span-7 border border-slate-200 rounded-xl p-4 space-y-2.5">
+                  <div className="font-bold text-slate-800">Teks Kop Kementerian Agama / KKMI</div>
                   <div>
                     <label className="block font-semibold text-slate-600 mb-1">Kop Baris 1</label>
                     <input
@@ -1060,21 +1620,38 @@ export default function CertificatesView({
                     </svg>
                   </div>
 
+                  {/* Center Transparent Porseni Watermark */}
+                  {renderPorseniWatermark(activeCfg)}
+
                   {/* Top Left Logo Porseni 2027 */}
-                  <div className="absolute top-6 left-8 z-20 flex flex-col items-center">
-                    <img
-                      src={activeCfg.logoDataUrl || PORSENI_LOGO_URL}
-                      alt="Logo Porseni 2027"
-                      style={{ height: `${activeCfg.logoSizePx}px` }}
-                      className="w-auto object-contain"
-                    />
-                  </div>
+                  {activeCfg.showPorseniLogo && (
+                    <div
+                      className="absolute top-6 left-8 z-20 flex flex-col items-center pointer-events-none select-none"
+                      style={{
+                        transform: `translate(${activeCfg.logoOffsetX}px, ${activeCfg.logoOffsetY}px)`,
+                      }}
+                    >
+                      <img
+                        src={activeCfg.logoDataUrl || PORSENI_LOGO_URL}
+                        alt="Logo Porseni 2027"
+                        style={{ height: `${activeCfg.logoSizePx}px` }}
+                        className="w-auto object-contain"
+                      />
+                    </div>
+                  )}
 
                   {/* Optional Top Kemenag Header */}
                   <div className="relative z-10 pt-2">
                     {activeCfg.showKemenagLogo && (
                       <div className="flex flex-col items-center mb-2">
-                        <BuiltinKemenagCrest className="w-9 h-9 mb-1" />
+                        <div
+                          className="relative z-20 inline-flex items-center justify-center mb-1 pointer-events-none select-none"
+                          style={{
+                            transform: `translate(${activeCfg.kemenagLogoOffsetX}px, ${activeCfg.kemenagLogoOffsetY}px)`,
+                          }}
+                        >
+                          {renderKemenagLogoVisual(activeCfg)}
+                        </div>
                         <div className="text-[10px] font-bold text-slate-800 leading-tight">
                           {activeCfg.kemenagLine1}
                         </div>
@@ -1187,32 +1764,37 @@ export default function CertificatesView({
                     />
                   </svg>
 
-                  {/* Center Subtle Watermark Seal */}
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none opacity-[0.045]">
-                    <BuiltinKkmiStamp opacity={100} />
-                  </div>
+                  {/* Center Subtle Transparent Porseni Logo Watermark */}
+                  {renderPorseniWatermark(activeCfg)}
 
                   {/* Top-Left Hanging Ribbon & Medal with 2027 Logo */}
-                  <div className="absolute top-0 left-10 sm:left-14 z-20 flex flex-col items-center">
-                    {/* Green Ribbon */}
-                    <div className="w-16 h-24 bg-gradient-to-b from-emerald-800 via-emerald-600 to-emerald-700 border-x-4 border-amber-400 shadow-md" />
-                    {/* Circular Gold Medal */}
+                  {activeCfg.showPorseniLogo && (
                     <div
-                      className="-mt-6 rounded-full bg-gradient-to-br from-amber-300 via-amber-500 to-yellow-700 p-2 shadow-lg flex items-center justify-center"
+                      className="absolute top-0 left-10 sm:left-14 z-20 flex flex-col items-center pointer-events-none select-none"
                       style={{
-                        width: `${activeCfg.logoSizePx + 24}px`,
-                        height: `${activeCfg.logoSizePx + 24}px`,
+                        transform: `translate(${activeCfg.logoOffsetX}px, ${activeCfg.logoOffsetY}px)`,
                       }}
                     >
-                      <div className="w-full h-full rounded-full bg-white flex items-center justify-center p-2 border-2 border-amber-200">
-                        <img
-                          src={activeCfg.logoDataUrl || PORSENI_LOGO_URL}
-                          alt="Logo Porseni 2027"
-                          className="w-full h-full object-contain"
-                        />
+                      {/* Green Ribbon */}
+                      <div className="w-16 h-24 bg-gradient-to-b from-emerald-800 via-emerald-600 to-emerald-700 border-x-4 border-amber-400 shadow-md" />
+                      {/* Circular Gold Medal */}
+                      <div
+                        className="-mt-6 rounded-full bg-gradient-to-br from-amber-300 via-amber-500 to-yellow-700 p-2 shadow-lg flex items-center justify-center"
+                        style={{
+                          width: `${activeCfg.logoSizePx + 24}px`,
+                          height: `${activeCfg.logoSizePx + 24}px`,
+                        }}
+                      >
+                        <div className="w-full h-full rounded-full bg-white flex items-center justify-center p-2 border-2 border-amber-200">
+                          <img
+                            src={activeCfg.logoDataUrl || PORSENI_LOGO_URL}
+                            alt="Logo Porseni 2027"
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Bottom-Left Hexagonal Branch Emblem Cluster */}
                   <div className="absolute bottom-3 left-4 z-20 hidden sm:flex flex-col gap-1 pointer-events-none select-none">
@@ -1250,7 +1832,16 @@ export default function CertificatesView({
 
                   {/* Top Kemenag & KKMI Header */}
                   <div className="relative z-10 pl-24 sm:pl-28 flex flex-col items-center">
-                    {activeCfg.showKemenagLogo && <BuiltinKemenagCrest className="w-11 h-11 mb-1" />}
+                    {activeCfg.showKemenagLogo && (
+                      <div
+                        className="relative z-20 inline-flex items-center justify-center mb-1 pointer-events-none select-none"
+                        style={{
+                          transform: `translate(${activeCfg.kemenagLogoOffsetX}px, ${activeCfg.kemenagLogoOffsetY}px)`,
+                        }}
+                      >
+                        {renderKemenagLogoVisual(activeCfg)}
+                      </div>
+                    )}
                     <div className="text-[11px] font-bold text-slate-900 uppercase leading-tight">
                       {activeCfg.kemenagLine1}
                     </div>
@@ -1331,14 +1922,37 @@ export default function CertificatesView({
                       className="absolute inset-0 w-full h-full object-cover pointer-events-none"
                     />
                   )}
-                  <div className="relative z-10 flex items-center justify-between">
-                    <img
-                      src={activeCfg.logoDataUrl || PORSENI_LOGO_URL}
-                      alt="Logo"
-                      style={{ height: `${activeCfg.logoSizePx}px` }}
-                      className="w-auto object-contain"
-                    />
-                    {activeCfg.showKemenagLogo && <BuiltinKemenagCrest className="w-12 h-12" />}
+                  {renderPorseniWatermark(activeCfg)}
+                  <div className="relative z-20 flex items-center justify-between min-h-[48px]">
+                    {activeCfg.showPorseniLogo ? (
+                      <div
+                        className="pointer-events-none select-none"
+                        style={{
+                          transform: `translate(${activeCfg.logoOffsetX}px, ${activeCfg.logoOffsetY}px)`,
+                        }}
+                      >
+                        <img
+                          src={activeCfg.logoDataUrl || PORSENI_LOGO_URL}
+                          alt="Logo Porseni 2027"
+                          style={{ height: `${activeCfg.logoSizePx}px` }}
+                          className="w-auto object-contain"
+                        />
+                      </div>
+                    ) : (
+                      <div />
+                    )}
+                    {activeCfg.showKemenagLogo ? (
+                      <div
+                        className="pointer-events-none select-none"
+                        style={{
+                          transform: `translate(${activeCfg.kemenagLogoOffsetX}px, ${activeCfg.kemenagLogoOffsetY}px)`,
+                        }}
+                      >
+                        {renderKemenagLogoVisual(activeCfg)}
+                      </div>
+                    ) : (
+                      <div />
+                    )}
                   </div>
 
                   <div className="relative z-10 max-w-2xl mx-auto space-y-2 my-auto">

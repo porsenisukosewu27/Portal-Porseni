@@ -1235,6 +1235,10 @@
     "peserta": {
       "designStyle": "peserta_ribbon",
       "showKemenagLogo": true,
+      "kemenagLogoDataUrl": "",
+      "kemenagLogoSizePx": 44,
+      "kemenagLogoOffsetX": 0,
+      "kemenagLogoOffsetY": 0,
       "kemenagLine1": "KEMENTERIAN AGAMA REPUBLIK INDONESIA",
       "kemenagLine2": "KELOMPOK KERJA MADRASAH IBTIDAIYAH (KKMI)",
       "kemenagLine3": "KECAMATAN SUKOSEWU KABUPATEN BOJONEGORO",
@@ -1254,8 +1258,14 @@
       "showSecondSigner": false,
       "secondSignerRole": "Ketua Panitia Pelaksana (KKG MI)",
       "secondSignerName": "Ahmad Zainuddin, S.Pd.I",
+      "showPorseniLogo": true,
       "logoDataUrl": "/assets/aistudio/PORSENI_MI__4__8607435d.png",
       "logoSizePx": 88,
+      "logoOffsetX": 0,
+      "logoOffsetY": 0,
+      "showBackgroundLogo": true,
+      "backgroundLogoOpacity": 9,
+      "backgroundLogoSizePx": 320,
       "signatureMode": "builtin",
       "signatureScale": 100,
       "stampMode": "builtin",
@@ -1264,7 +1274,11 @@
     },
     "juara": {
       "designStyle": "juara_geometric",
-      "showKemenagLogo": false,
+      "showKemenagLogo": true,
+      "kemenagLogoDataUrl": "",
+      "kemenagLogoSizePx": 40,
+      "kemenagLogoOffsetX": 0,
+      "kemenagLogoOffsetY": 0,
       "kemenagLine1": "KEMENTERIAN AGAMA REPUBLIK INDONESIA",
       "kemenagLine2": "KELOMPOK KERJA MADRASAH IBTIDAIYAH (KKMI)",
       "kemenagLine3": "KECAMATAN SUKOSEWU KABUPATEN BOJONEGORO",
@@ -1284,8 +1298,14 @@
       "showSecondSigner": false,
       "secondSignerRole": "Ketua Panitia Pelaksana (KKG MI)",
       "secondSignerName": "Ahmad Zainuddin, S.Pd.I",
+      "showPorseniLogo": true,
       "logoDataUrl": "/assets/aistudio/PORSENI_MI__4__8607435d.png",
       "logoSizePx": 108,
+      "logoOffsetX": 0,
+      "logoOffsetY": 0,
+      "showBackgroundLogo": true,
+      "backgroundLogoOpacity": 9,
+      "backgroundLogoSizePx": 320,
       "signatureMode": "builtin",
       "signatureScale": 100,
       "stampMode": "builtin",
@@ -1293,7 +1313,7 @@
       "accentColor": "#114b3c"
     }
   },
-  "revision": 3,
+  "revision": 6,
   "cardSettings": {
     "designStyle": "porseni_2027",
     "putraColor": "#14452f",
@@ -1353,5 +1373,5 @@
     }
   ],
   "branchSchedules": {},
-  "updatedAt": "2026-12-03T00:53:33.385Z"
+  "updatedAt": "2026-12-03T01:29:08.493Z"
 }

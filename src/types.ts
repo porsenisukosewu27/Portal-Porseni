@@ -161,6 +161,10 @@ export interface CertificateTemplateConfig {
   designStyle: CertDesignStyle;
   customBgDataUrl?: string;
   showKemenagLogo: boolean;
+  kemenagLogoDataUrl?: string;
+  kemenagLogoSizePx: number;
+  kemenagLogoOffsetX: number;
+  kemenagLogoOffsetY: number;
   kemenagLine1: string;
   kemenagLine2: string;
   kemenagLine3: string;
@@ -180,8 +184,14 @@ export interface CertificateTemplateConfig {
   showSecondSigner: boolean;
   secondSignerRole: string;
   secondSignerName: string;
+  showPorseniLogo: boolean;
   logoDataUrl: string;
   logoSizePx: number;
+  logoOffsetX: number;
+  logoOffsetY: number;
+  showBackgroundLogo: boolean;
+  backgroundLogoOpacity: number;
+  backgroundLogoSizePx: number;
   signatureMode: SignatureMode;
   signatureDataUrl?: string;
   signatureScale: number;
