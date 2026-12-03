@@ -1,8 +1,9 @@
 import express from 'express';
 import fs from 'fs';
+import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createApiApp } from './server-app.ts';
+import { attachRealtimeWebSocket, createApiApp } from './server-app.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -32,8 +33,11 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
+  const httpServer = http.createServer(app);
+  attachRealtimeWebSocket(httpServer);
+
   const port = Number(process.env.PORT ?? 3000);
-  app.listen(port, '0.0.0.0', () => {
+  httpServer.listen(port, '0.0.0.0', () => {
     console.log(`Server Porseni MI Sukosewu berjalan di http://0.0.0.0:${port}`);
   });
 }

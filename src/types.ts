@@ -274,6 +274,8 @@ export interface BranchChampionshipEntry {
 }
 
 export interface PorseniDatabase {
+  revision?: number;
+  updatedAt?: string;
   madrasahs: Madrasah[];
   participants: Participant[];
   scores: Record<string, CriteriaScoreEntry>; // key: participantId

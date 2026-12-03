@@ -1,5 +1,6 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Award,
   Calendar,
   ClipboardList,
@@ -88,6 +89,7 @@ interface ServerDbPayload {
   db: PorseniDatabase;
   standings: GeneralStandingRow[];
   branchResults: AllBranchWinnerItem[];
+  storageMode?: 'kv_rest' | 'tmp' | 'local_disk';
 }
 
 export default function App() {
@@ -98,9 +100,15 @@ export default function App() {
   const [db, setDb] = useState<PorseniDatabase>(() => createInitialSeedDatabase());
   const [serverStandings, setServerStandings] = useState<GeneralStandingRow[] | null>(null);
   const [serverBranchResults, setServerBranchResults] = useState<AllBranchWinnerItem[] | null>(null);
+  const [storageMode, setStorageMode] = useState<'kv_rest' | 'tmp' | 'local_disk' | null>(null);
+  const [usersSyncVersion, setUsersSyncVersion] = useState(0);
+  const [confirmResetSeedOpen, setConfirmResetSeedOpen] = useState(false);
+  const [resettingSeed, setResettingSeed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const latestRevisionRef = useRef<number>(0);
 
   const handleLogout = useCallback(() => {
     setAuthToken(null);
@@ -108,47 +116,204 @@ export default function App() {
     setActiveTab('dashboard');
     setServerStandings(null);
     setServerBranchResults(null);
+    setStorageMode(null);
+    setConfirmResetSeedOpen(false);
     setSyncError(null);
+    latestRevisionRef.current = 0;
   }, []);
 
-  const applyServerPayload = useCallback((payload: ServerDbPayload) => {
+  const applyServerPayload = useCallback((payload: ServerDbPayload, force = false) => {
+    const incomingRev = typeof payload.db?.revision === 'number' ? payload.db.revision : 0;
+    if (!force && incomingRev > 0 && incomingRev < latestRevisionRef.current) {
+      return;
+    }
+    if (incomingRev > 0) {
+      latestRevisionRef.current = incomingRev;
+    }
     setDb(payload.db);
     setServerStandings(payload.standings);
     setServerBranchResults(payload.branchResults);
+    if (payload.storageMode) {
+      setStorageMode(payload.storageMode);
+    }
     setSyncError(null);
   }, []);
 
+  const pullLatestDb = useCallback(
+    async (showLoader = false) => {
+      if (!authToken) return;
+      if (showLoader) setLoading(true);
+      try {
+        const res = await fetch('/api/db', {
+          headers: { Authorization: `Bearer ${authToken}` },
+          cache: 'no-store',
+        });
+        if (res.status === 401) {
+          handleLogout();
+          return;
+        }
+        if (!res.ok) throw new Error('Gagal memuat data Porseni');
+        const payload = (await res.json()) as ServerDbPayload;
+        applyServerPayload(payload);
+      } catch {
+        setSyncError('Gagal memuat data dari server.');
+      } finally {
+        if (showLoader) setLoading(false);
+      }
+    },
+    [authToken, applyServerPayload, handleLogout]
+  );
+
+  // Initial load + Real-time WebSocket sync (with automatic serverless revision sync fallback)
   useEffect(() => {
     if (!authToken || !currentUser) return;
     let active = true;
-    setLoading(true);
-    fetch('/api/db', {
-      headers: { Authorization: `Bearer ${authToken}` },
-    })
-      .then(async (res) => {
+    let ws: WebSocket | null = null;
+    let reconnectTimer: number | null = null;
+    let fallbackPollTimer: number | null = null;
+    let retryAttempt = 0;
+    let consecutiveFailuresWithoutOpen = 0;
+
+    void pullLatestDb(true);
+
+    const checkRevisionAndSync = async () => {
+      if (!active || document.visibilityState === 'hidden') return;
+      try {
+        const res = await fetch('/api/db/revision', {
+          headers: { Authorization: `Bearer ${authToken}` },
+          cache: 'no-store',
+        });
         if (res.status === 401) {
           if (active) handleLogout();
-          return null;
+          return;
         }
-        if (!res.ok) throw new Error('Gagal memuat data Porseni');
-        return (await res.json()) as ServerDbPayload;
-      })
-      .then((payload) => {
-        if (active && payload) {
-          applyServerPayload(payload);
+        if (!res.ok) return;
+        const info = (await res.json()) as {
+          revision?: number;
+          storageMode?: 'kv_rest' | 'tmp' | 'local_disk';
+        };
+        if (info.storageMode && active) setStorageMode(info.storageMode);
+        if (
+          typeof info.revision === 'number' &&
+          info.revision > latestRevisionRef.current &&
+          active
+        ) {
+          await pullLatestDb(false);
         }
-        if (active) setLoading(false);
-      })
-      .catch(() => {
-        if (active) {
-          setSyncError('Gagal memuat data dari server.');
-          setLoading(false);
+      } catch {
+        // Silent retry on next cycle or visibility change
+      }
+    };
+
+    const startFallbackSync = () => {
+      if (fallbackPollTimer !== null) return;
+      fallbackPollTimer = window.setInterval(() => {
+        void checkRevisionAndSync();
+      }, 3500);
+    };
+
+    const stopFallbackSync = () => {
+      if (fallbackPollTimer !== null) {
+        window.clearInterval(fallbackPollTimer);
+        fallbackPollTimer = null;
+      }
+    };
+
+    const connectWs = () => {
+      if (!active) return;
+      const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${wsProtocol}//${window.location.host}/ws?token=${encodeURIComponent(authToken)}`;
+      let opened = false;
+
+      try {
+        ws = new WebSocket(wsUrl);
+      } catch {
+        startFallbackSync();
+        return;
+      }
+
+      ws.onopen = () => {
+        opened = true;
+        retryAttempt = 0;
+        consecutiveFailuresWithoutOpen = 0;
+        stopFallbackSync();
+      };
+
+      ws.onmessage = (event) => {
+        if (!active || typeof event.data !== 'string') return;
+        try {
+          const msg = JSON.parse(event.data) as
+            | ({ type: 'db:sync' } & ServerDbPayload)
+            | { type: 'users:sync'; revision?: number };
+          if (msg.type === 'db:sync' && msg.db) {
+            applyServerPayload(msg);
+          } else if (msg.type === 'users:sync') {
+            setUsersSyncVersion((v) => v + 1);
+          }
+        } catch {
+          // ignore malformed frames
         }
-      });
+      };
+
+      ws.onclose = (evt) => {
+        ws = null;
+        if (!active) return;
+        if (evt.code === 4001) {
+          handleLogout();
+          return;
+        }
+        if (!opened) {
+          consecutiveFailuresWithoutOpen += 1;
+          if (consecutiveFailuresWithoutOpen >= 2) {
+            // Serverless runtime (e.g. Vercel) doesn't support persistent WS upgrades: use revision sync
+            startFallbackSync();
+            return;
+          }
+        }
+        const delayMs = Math.min(10000, 1000 * Math.pow(2, retryAttempt));
+        retryAttempt += 1;
+        reconnectTimer = window.setTimeout(connectWs, delayMs);
+      };
+
+      ws.onerror = () => {
+        // onclose handles cleanup and fallback
+      };
+    };
+
+    connectWs();
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void checkRevisionAndSync();
+      }
+    };
+    const handleOnline = () => {
+      void checkRevisionAndSync();
+      if (!ws && consecutiveFailuresWithoutOpen < 2) {
+        connectWs();
+      }
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    window.addEventListener('online', handleOnline);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
     return () => {
       active = false;
+      stopFallbackSync();
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      window.removeEventListener('online', handleOnline);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      if (ws) {
+        try {
+          ws.close();
+        } catch {
+          // ignore
+        }
+      }
     };
-  }, [authToken, currentUser, applyServerPayload, handleLogout]);
+  }, [authToken, currentUser, applyServerPayload, handleLogout, pullLatestDb]);
 
   async function apiRequest(
     url: string,
@@ -177,7 +342,7 @@ export default function App() {
         return { ok: false, error: msg };
       }
       if (data && data.db) {
-        applyServerPayload(data as ServerDbPayload);
+        applyServerPayload(data as ServerDbPayload, true);
         return { ok: true, payload: data as ServerDbPayload };
       }
       return { ok: true };
@@ -197,18 +362,95 @@ export default function App() {
   }
 
   async function handleUpdateParticipant(participantId: string, patch: Partial<Participant>) {
-    await apiRequest(`/api/participants/${participantId}`, 'PATCH', patch);
+    const prevDb = db;
+    const prevStandings = serverStandings;
+    const prevResults = serverBranchResults;
+    setDb((cur) => ({
+      ...cur,
+      participants: cur.participants.map((p) =>
+        p.id === participantId ? { ...p, ...patch } : p
+      ),
+    }));
+    const res = await apiRequest(`/api/participants/${participantId}`, 'PATCH', patch);
+    if (!res.ok) {
+      setDb(prevDb);
+      setServerStandings(prevStandings);
+      setServerBranchResults(prevResults);
+    }
   }
 
   async function handleDeleteParticipant(participantId: string) {
-    await apiRequest(`/api/participants/${participantId}`, 'DELETE');
+    const prevDb = db;
+    const prevStandings = serverStandings;
+    const prevResults = serverBranchResults;
+    setServerStandings(null);
+    setServerBranchResults(null);
+    setDb((cur) => {
+      const nextScores = { ...cur.scores };
+      delete nextScores[participantId];
+      return {
+        ...cur,
+        participants: cur.participants.filter((p) => p.id !== participantId),
+        scores: nextScores,
+        matches: cur.matches.filter(
+          (m) =>
+            m.participantAId !== participantId &&
+            m.participantBId !== participantId &&
+            m.winnerId !== participantId
+        ),
+      };
+    });
+    const res = await apiRequest(`/api/participants/${participantId}`, 'DELETE');
+    if (!res.ok) {
+      setDb(prevDb);
+      setServerStandings(prevStandings);
+      setServerBranchResults(prevResults);
+    }
   }
 
   async function handleDeleteAllParticipants(madrasahId?: string): Promise<string | null> {
+    const prevDb = db;
+    const prevStandings = serverStandings;
+    const prevResults = serverBranchResults;
+    setServerStandings(null);
+    setServerBranchResults(null);
+    setDb((cur) => {
+      if (!madrasahId) {
+        return {
+          ...cur,
+          participants: [],
+          scores: {},
+          matches: [],
+          championships: {},
+        };
+      }
+      const deletedIds = new Set(
+        cur.participants.filter((p) => p.madrasahId === madrasahId).map((p) => p.id)
+      );
+      const nextScores = { ...cur.scores };
+      for (const pid of deletedIds) delete nextScores[pid];
+      return {
+        ...cur,
+        participants: cur.participants.filter((p) => p.madrasahId !== madrasahId),
+        scores: nextScores,
+        matches: cur.matches.filter(
+          (m) =>
+            (!m.participantAId || !deletedIds.has(m.participantAId)) &&
+            (!m.participantBId || !deletedIds.has(m.participantBId)) &&
+            (!m.winnerId || !deletedIds.has(m.winnerId))
+        ),
+      };
+    });
+
     const url = madrasahId
       ? `/api/participants?madrasahId=${encodeURIComponent(madrasahId)}`
       : '/api/participants';
     const res = await apiRequest(url, 'DELETE');
+    if (!res.ok) {
+      setDb(prevDb);
+      setServerStandings(prevStandings);
+      setServerBranchResults(prevResults);
+    }
     return res.ok ? null : res.error ?? 'Gagal menghapus semua data siswa.';
   }
 
@@ -232,11 +474,34 @@ export default function App() {
     category: CategoryGender,
     payload: { scoresPatch?: Record<string, CriteriaScoreEntry>; resetBranch?: boolean }
   ) {
-    await apiRequest('/api/scores/branch', 'PUT', {
+    const prevDb = db;
+    const prevStandings = serverStandings;
+    const prevResults = serverBranchResults;
+    setServerStandings(null);
+    setServerBranchResults(null);
+    setDb((cur) => {
+      const nextScores = { ...cur.scores };
+      if (payload.resetBranch) {
+        for (const p of cur.participants) {
+          if (p.branchId === branchId && p.category === category) {
+            delete nextScores[p.id];
+          }
+        }
+      } else if (payload.scoresPatch) {
+        Object.assign(nextScores, payload.scoresPatch);
+      }
+      return { ...cur, scores: nextScores };
+    });
+    const res = await apiRequest('/api/scores/branch', 'PUT', {
       branchId,
       category,
       ...payload,
     });
+    if (!res.ok) {
+      setDb(prevDb);
+      setServerStandings(prevStandings);
+      setServerBranchResults(prevResults);
+    }
   }
 
   async function handleSaveMatches(
@@ -307,7 +572,13 @@ export default function App() {
   }
 
   async function handleResetSeed() {
-    await apiRequest('/api/db/reset-seed', 'POST');
+    setResettingSeed(true);
+    try {
+      await apiRequest('/api/db/reset-seed', 'POST');
+      setConfirmResetSeedOpen(false);
+    } finally {
+      setResettingSeed(false);
+    }
   }
 
   const fallbackComputed = useMemo(
@@ -434,7 +705,7 @@ export default function App() {
             {currentUser.role === 'admin' && (
               <button
                 type="button"
-                onClick={() => void handleResetSeed()}
+                onClick={() => setConfirmResetSeedOpen(true)}
                 className="inline-flex items-center gap-1.5 text-slate-600 hover:text-slate-900 font-medium cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" /> Reset Data Contoh
@@ -507,8 +778,8 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => {
-                    void handleResetSeed();
                     setMobileMenuOpen(false);
+                    setConfirmResetSeedOpen(true);
                   }}
                   className="min-h-[40px] inline-flex items-center gap-1.5 text-slate-600 font-medium cursor-pointer"
                 >
@@ -565,6 +836,18 @@ export default function App() {
 
         {/* Main Viewport */}
         <main className="flex-1 px-3.5 pt-4 pb-20 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto">
+          {currentUser.role === 'admin' && storageMode === 'tmp' && (
+            <div className="no-print mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <div>
+                <strong>Penyimpanan Vercel Belum Permanen (/tmp):</strong> Database Redis/KV belum
+                dihubungkan di dashboard Vercel, sehingga data yang dihapus atau diubah dapat kembali
+                ke data awal setelah server idle beberapa menit. Hubungkan{' '}
+                <strong>Upstash Redis / Vercel KV</strong> pada menu <strong>Storage</strong> di
+                project Vercel Anda lalu redeploy agar seluruh perubahan tersimpan permanen.
+              </div>
+            </div>
+          )}
           {loading ? (
             <div className="space-y-4">
               <div className="h-32 bg-white border border-slate-200 rounded-xl animate-pulse" />
@@ -680,11 +963,52 @@ export default function App() {
                   token={authToken}
                   currentUser={currentUser}
                   madrasahs={db.madrasahs}
+                  syncVersion={usersSyncVersion}
                 />
               )}
             </Suspense>
           )}
         </main>
+
+        {/* Confirm Reset Seed Modal */}
+        {confirmResetSeedOpen && (
+          <div className="no-print fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+            <div className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5 text-amber-700" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Reset ke Data Contoh Porseni?
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Tindakan ini akan mengembalikan 24 peserta contoh, nilai contoh, dan hasil
+                    pertandingan awal. Gunakan hanya untuk uji coba.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={resettingSeed}
+                  onClick={() => setConfirmResetSeedOpen(false)}
+                  className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={resettingSeed}
+                  onClick={() => void handleResetSeed()}
+                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:bg-slate-400 text-white rounded-lg text-xs font-semibold cursor-pointer"
+                >
+                  {resettingSeed ? 'Mereset...' : 'Ya, Reset Data Contoh'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Mobile Bottom Tab Bar */}
         <nav

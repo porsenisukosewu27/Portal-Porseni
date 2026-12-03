@@ -954,6 +954,8 @@ export function createInitialSeedDatabase(): PorseniDatabase {
   ];
 
   return {
+    revision: 1,
+    updatedAt: new Date().toISOString(),
     madrasahs,
     participants,
     scores,

@@ -173,12 +173,16 @@ export default function MatchScoringView({
 
   const championshipKey = branch ? `${branch.id}:${selectedCategory}` : '';
   const savedChampionship = championshipKey ? db.championships?.[championshipKey] : undefined;
+  const savedChampionshipSignature = JSON.stringify(savedChampionship ?? null);
 
   useEffect(() => {
     setDraft(buildDraftFromEntry(savedChampionship));
+  }, [championshipKey, savedChampionshipSignature]);
+
+  useEffect(() => {
     setChampError(null);
     setChampNotice(null);
-  }, [championshipKey, savedChampionship]);
+  }, [championshipKey]);
 
   useEffect(() => {
     if (!timerRunning) return;

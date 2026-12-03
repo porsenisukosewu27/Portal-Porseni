@@ -1,8 +1,10 @@
 import crypto from 'crypto';
 import express from 'express';
 import fs from 'fs';
+import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { WebSocket, WebSocketServer } from 'ws';
 import {
   COMPETITION_BRANCHES,
   DEFAULT_BRANCH_ACCOUNT_PASSWORD,
@@ -59,10 +61,14 @@ function getKvConfig(): { url: string; token: string } | null {
   const url =
     process.env.KV_REST_API_URL?.trim() ||
     process.env.UPSTASH_REDIS_REST_URL?.trim() ||
+    process.env.REDIS_REST_API_URL?.trim() ||
+    process.env.STORAGE_REST_API_URL?.trim() ||
     '';
   const token =
     process.env.KV_REST_API_TOKEN?.trim() ||
     process.env.UPSTASH_REDIS_REST_TOKEN?.trim() ||
+    process.env.REDIS_REST_API_TOKEN?.trim() ||
+    process.env.STORAGE_REST_API_TOKEN?.trim() ||
     '';
   if (!url || !token) return null;
   try {
@@ -76,12 +82,41 @@ function getKvConfig(): { url: string; token: string } | null {
   }
 }
 
+export function getStorageMode(): 'kv_rest' | 'tmp' | 'local_disk' {
+  if (getKvConfig()) return 'kv_rest';
+  if (process.env.VERCEL === '1' || process.env.VERCEL_ENV) return 'tmp';
+  return 'local_disk';
+}
+
 const KV_DB_KEY = 'porseni:sukosewu:2027:db';
 const KV_USERS_KEY = 'porseni:sukosewu:2027:users';
+const KV_REV_KEY = 'porseni:sukosewu:2027:rev';
+
+interface KvRevisionState {
+  dbRev: number;
+  usersRev: number;
+}
 
 let kvHydrated = false;
-let kvHydratePromise: Promise<void> | null = null;
+let kvSyncPromise: Promise<void> | null = null;
 let pendingKvSyncs: Promise<void>[] = [];
+let localKvRev: KvRevisionState = { dbRev: 0, usersRev: 0 };
+let lastRevCheckMs = 0;
+
+function unwrapJsonValue<T>(raw: unknown): T | null {
+  let current: unknown = raw;
+  for (let depth = 0; depth < 3; depth++) {
+    if (typeof current !== 'string') break;
+    const trimmed = current.trim();
+    if (!trimmed) return null;
+    try {
+      current = JSON.parse(trimmed);
+    } catch {
+      return null;
+    }
+  }
+  return (current ?? null) as T | null;
+}
 
 async function kvGetJson<T>(key: string): Promise<T | null> {
   const kv = getKvConfig();
@@ -89,11 +124,12 @@ async function kvGetJson<T>(key: string): Promise<T | null> {
   try {
     const res = await fetch(`${kv.url}/get/${encodeURIComponent(key)}`, {
       headers: { Authorization: `Bearer ${kv.token}` },
+      cache: 'no-store',
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { result?: string | null };
-    if (!data || typeof data.result !== 'string' || !data.result) return null;
-    return JSON.parse(data.result) as T;
+    const data = (await res.json()) as { result?: unknown };
+    if (!data || data.result === null || data.result === undefined) return null;
+    return unwrapJsonValue<T>(data.result);
   } catch {
     return null;
   }
@@ -103,14 +139,18 @@ async function kvSetJson(key: string, value: unknown): Promise<void> {
   const kv = getKvConfig();
   if (!kv) return;
   try {
-    await fetch(`${kv.url}/set/${encodeURIComponent(key)}`, {
+    const res = await fetch(kv.url, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${kv.token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(JSON.stringify(value)),
+      body: JSON.stringify(['SET', key, JSON.stringify(value)]),
     });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      console.error(`KV SET ${key} gagal (${res.status}): ${detail}`);
+    }
   } catch (err) {
     console.error(`Gagal sinkronisasi KV key ${key}:`, err);
   }
@@ -128,7 +168,14 @@ async function flushKvWrites(): Promise<void> {
   await Promise.all(batch);
 }
 
-async function hydrateStorageIfNeeded(): Promise<void> {
+function writeFileAtomic(filePath: string, content: string): void {
+  ensureDataDir();
+  const tmpPath = `${filePath}.tmp.${process.pid}.${Date.now()}.${crypto.randomBytes(3).toString('hex')}`;
+  fs.writeFileSync(tmpPath, content, 'utf-8');
+  fs.renameSync(tmpPath, filePath);
+}
+
+async function hydrateStorageIfNeeded(forceCheck = false): Promise<void> {
   const kv = getKvConfig();
   if (!kv) {
     if (kvHydrated) return;
@@ -140,34 +187,87 @@ async function hydrateStorageIfNeeded(): Promise<void> {
     return;
   }
 
-  if (!kvHydratePromise) {
-    kvHydratePromise = (async () => {
+  const now = Date.now();
+  if (kvHydrated && !forceCheck && now - lastRevCheckMs < 350) {
+    return;
+  }
+
+  if (!kvSyncPromise) {
+    kvSyncPromise = (async () => {
       try {
-        const [remoteDb, remoteUsers] = await Promise.all([
-          kvGetJson<PorseniDatabase>(KV_DB_KEY),
-          kvGetJson<StoredUser[]>(KV_USERS_KEY),
-        ]);
-        ensureDataDir();
-        if (remoteDb && Array.isArray(remoteDb.madrasahs)) {
-          fs.writeFileSync(DB_FILE, JSON.stringify(remoteDb, null, 2), 'utf-8');
-        }
-        if (Array.isArray(remoteUsers)) {
-          fs.writeFileSync(USERS_FILE, JSON.stringify(remoteUsers, null, 2), 'utf-8');
-        }
         if (!kvHydrated) {
+          const [remoteRev, remoteDb, remoteUsers] = await Promise.all([
+            kvGetJson<KvRevisionState>(KV_REV_KEY),
+            kvGetJson<PorseniDatabase>(KV_DB_KEY),
+            kvGetJson<StoredUser[]>(KV_USERS_KEY),
+          ]);
+          ensureDataDir();
+          if (remoteDb && Array.isArray(remoteDb.madrasahs)) {
+            const normalizedDb: PorseniDatabase = {
+              ...remoteDb,
+              revision: Number(remoteDb.revision ?? remoteRev?.dbRev ?? 1),
+            };
+            writeFileAtomic(DB_FILE, JSON.stringify(normalizedDb, null, 2));
+            localKvRev.dbRev = normalizedDb.revision ?? 1;
+          }
+          if (Array.isArray(remoteUsers)) {
+            writeFileAtomic(USERS_FILE, JSON.stringify(remoteUsers, null, 2));
+            localKvRev.usersRev = Number(remoteRev?.usersRev ?? 1);
+          }
+
           const bootDb = ensureDb();
           ensurePermanentAdminAccount();
           syncLembagaAccountsFromMadrasahs(bootDb);
           syncBranchAccountsFromBranches();
+
+          if (!remoteDb && !remoteRev) {
+            localKvRev = {
+              dbRev: Math.max(1, Number(bootDb.revision ?? 1)),
+              usersRev: Math.max(1, localKvRev.usersRev),
+            };
+            queueKvSync(KV_DB_KEY, bootDb);
+            queueKvSync(KV_USERS_KEY, ensureUsers());
+            queueKvSync(KV_REV_KEY, localKvRev);
+          }
           await flushKvWrites();
           kvHydrated = true;
+          lastRevCheckMs = Date.now();
+          return;
+        }
+
+        const remoteRev = await kvGetJson<KvRevisionState>(KV_REV_KEY);
+        lastRevCheckMs = Date.now();
+        if (!remoteRev) return;
+
+        const needDbPull =
+          typeof remoteRev.dbRev === 'number' && remoteRev.dbRev > localKvRev.dbRev;
+        const needUsersPull =
+          typeof remoteRev.usersRev === 'number' && remoteRev.usersRev > localKvRev.usersRev;
+
+        if (needDbPull || needUsersPull) {
+          const [remoteDb, remoteUsers] = await Promise.all([
+            needDbPull ? kvGetJson<PorseniDatabase>(KV_DB_KEY) : Promise.resolve(null),
+            needUsersPull ? kvGetJson<StoredUser[]>(KV_USERS_KEY) : Promise.resolve(null),
+          ]);
+          if (remoteDb && Array.isArray(remoteDb.madrasahs)) {
+            const normalizedDb: PorseniDatabase = {
+              ...remoteDb,
+              revision: Number(remoteDb.revision ?? remoteRev.dbRev),
+            };
+            writeFileAtomic(DB_FILE, JSON.stringify(normalizedDb, null, 2));
+            localKvRev.dbRev = normalizedDb.revision ?? remoteRev.dbRev;
+          }
+          if (Array.isArray(remoteUsers)) {
+            writeFileAtomic(USERS_FILE, JSON.stringify(remoteUsers, null, 2));
+            localKvRev.usersRev = remoteRev.usersRev;
+          }
         }
       } finally {
-        kvHydratePromise = null;
+        kvSyncPromise = null;
       }
     })();
   }
-  await kvHydratePromise;
+  await kvSyncPromise;
 }
 
 const RUNTIME_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
@@ -221,8 +321,10 @@ function ensureDb(): PorseniDatabase {
   ensureDataDir();
   if (!fs.existsSync(DB_FILE)) {
     const initial = createInitialSeedDatabase();
-    fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2), 'utf-8');
+    writeFileAtomic(DB_FILE, JSON.stringify(initial, null, 2));
+    localKvRev.dbRev = initial.revision ?? 1;
     queueKvSync(KV_DB_KEY, initial);
+    queueKvSync(KV_REV_KEY, localKvRev);
     return initial;
   }
   try {
@@ -234,9 +336,17 @@ function ensureDb(): PorseniDatabase {
         !parsed.madrasahs.some((m) => Boolean(m.nsm)));
     if (isLegacySampleDb) {
       const upgraded = createInitialSeedDatabase();
-      fs.writeFileSync(DB_FILE, JSON.stringify(upgraded, null, 2), 'utf-8');
+      writeFileAtomic(DB_FILE, JSON.stringify(upgraded, null, 2));
+      localKvRev.dbRev = upgraded.revision ?? 1;
       queueKvSync(KV_DB_KEY, upgraded);
+      queueKvSync(KV_REV_KEY, localKvRev);
       return upgraded;
+    }
+    if (!Array.isArray(parsed.participants)) {
+      parsed.participants = [];
+    }
+    if (typeof parsed.revision !== 'number' || parsed.revision < 1) {
+      parsed.revision = Math.max(1, localKvRev.dbRev || 1);
     }
     if (!parsed.certSettings) {
       parsed.certSettings = DEFAULT_CERTIFICATE_SETTINGS;
@@ -261,22 +371,29 @@ function ensureDb(): PorseniDatabase {
     return parsed;
   } catch {
     const fallback = createInitialSeedDatabase();
-    fs.writeFileSync(DB_FILE, JSON.stringify(fallback, null, 2), 'utf-8');
+    writeFileAtomic(DB_FILE, JSON.stringify(fallback, null, 2));
+    localKvRev.dbRev = fallback.revision ?? 1;
     queueKvSync(KV_DB_KEY, fallback);
+    queueKvSync(KV_REV_KEY, localKvRev);
     return fallback;
   }
 }
 
 function saveDb(db: PorseniDatabase): void {
-  ensureDataDir();
-  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf-8');
+  const nextRevision = Math.max(Number(db.revision ?? 0), localKvRev.dbRev) + 1;
+  db.revision = nextRevision;
+  db.updatedAt = new Date().toISOString();
+  writeFileAtomic(DB_FILE, JSON.stringify(db, null, 2));
+  localKvRev = { ...localKvRev, dbRev: nextRevision };
+  lastRevCheckMs = Date.now();
   queueKvSync(KV_DB_KEY, db);
+  queueKvSync(KV_REV_KEY, localKvRev);
 }
 
 function ensureUsers(): StoredUser[] {
   ensureDataDir();
   if (!fs.existsSync(USERS_FILE)) {
-    fs.writeFileSync(USERS_FILE, JSON.stringify([], null, 2), 'utf-8');
+    writeFileAtomic(USERS_FILE, JSON.stringify([], null, 2));
     return [];
   }
   try {
@@ -289,9 +406,11 @@ function ensureUsers(): StoredUser[] {
 }
 
 function saveUsers(users: StoredUser[]): void {
-  ensureDataDir();
-  fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf-8');
+  writeFileAtomic(USERS_FILE, JSON.stringify(users, null, 2));
+  localKvRev = { ...localKvRev, usersRev: localKvRev.usersRev + 1 };
+  lastRevCheckMs = Date.now();
   queueKvSync(KV_USERS_KEY, users);
+  queueKvSync(KV_REV_KEY, localKvRev);
 }
 
 const PERMANENT_ADMIN_USERNAME = 'admin';
@@ -581,6 +700,7 @@ function buildSanitizedDbForUser(db: PorseniDatabase, user: UserAccount) {
       },
       standings: computed.standings,
       branchResults: computed.branchResults.filter((br) => isBranchAllowed(br.branch.id)),
+      storageMode: getStorageMode(),
     };
   }
 
@@ -589,6 +709,7 @@ function buildSanitizedDbForUser(db: PorseniDatabase, user: UserAccount) {
       db,
       standings: computed.standings,
       branchResults: computed.branchResults,
+      storageMode: getStorageMode(),
     };
   }
 
@@ -632,7 +753,206 @@ function buildSanitizedDbForUser(db: PorseniDatabase, user: UserAccount) {
     },
     standings: computed.standings,
     branchResults: sanitizedBranchResults,
+    storageMode: getStorageMode(),
   };
+}
+
+interface WsClientEntry {
+  ws: WebSocket;
+  user: UserAccount;
+  isAlive: boolean;
+}
+
+const wsClients = new Set<WsClientEntry>();
+
+function resolveUserFromToken(token: string): UserAccount | null {
+  const payload = verifyToken(token);
+  if (!payload) return null;
+
+  if (payload.uid === 'env-admin' && getEnvAdminPasscode() !== '') {
+    return {
+      id: 'env-admin',
+      username: 'admin',
+      fullName: 'Administrator Utama',
+      role: 'admin',
+      status: 'active',
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  const users = ensureUsers();
+  const found = users.find((u) => u.id === payload.uid);
+  if (!found || found.status !== 'active') return null;
+  return sanitizeUser(found);
+}
+
+function broadcastDbSync(db: PorseniDatabase, actorId?: string, actionLabel?: string): void {
+  if (wsClients.size === 0) return;
+  const users = ensureUsers();
+
+  for (const client of Array.from(wsClients)) {
+    if (client.ws.readyState !== WebSocket.OPEN) {
+      wsClients.delete(client);
+      continue;
+    }
+
+    let currentUser = client.user;
+    if (currentUser.id !== 'env-admin') {
+      const latest = users.find((u) => u.id === currentUser.id);
+      if (!latest || latest.status !== 'active') {
+        try {
+          client.ws.close(4001, 'Akun dinonaktifkan');
+        } catch {
+          // ignore
+        }
+        wsClients.delete(client);
+        continue;
+      }
+      currentUser = sanitizeUser(latest);
+      client.user = currentUser;
+    }
+
+    try {
+      const payload = buildSanitizedDbForUser(db, currentUser);
+      client.ws.send(
+        JSON.stringify({
+          type: 'db:sync',
+          actorId,
+          actionLabel,
+          ...payload,
+        })
+      );
+    } catch {
+      wsClients.delete(client);
+    }
+  }
+}
+
+function broadcastUsersSync(actorId?: string): void {
+  if (wsClients.size === 0) return;
+  for (const client of Array.from(wsClients)) {
+    if (client.ws.readyState !== WebSocket.OPEN) {
+      wsClients.delete(client);
+      continue;
+    }
+    if (client.user.role !== 'admin') continue;
+    try {
+      client.ws.send(
+        JSON.stringify({
+          type: 'users:sync',
+          actorId,
+          revision: Date.now(),
+        })
+      );
+    } catch {
+      wsClients.delete(client);
+    }
+  }
+}
+
+async function commitDbUpdate(
+  db: PorseniDatabase,
+  actor?: UserAccount,
+  actionLabel?: string
+): Promise<void> {
+  saveDb(db);
+  await flushKvWrites();
+  broadcastDbSync(db, actor?.id, actionLabel);
+}
+
+export function attachRealtimeWebSocket(server: http.Server): WebSocketServer {
+  const wss = new WebSocketServer({ noServer: true });
+
+  server.on('upgrade', (request, socket, head) => {
+    let url: URL;
+    try {
+      url = new URL(request.url || '/', 'http://localhost');
+    } catch {
+      return;
+    }
+    if (url.pathname !== '/ws') return;
+
+    const token = url.searchParams.get('token') ?? '';
+    void hydrateStorageIfNeeded(false)
+      .then(() => {
+        const user = resolveUserFromToken(token);
+        if (!user) {
+          socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+          socket.destroy();
+          return;
+        }
+        wss.handleUpgrade(request, socket, head, (ws) => {
+          const entry: WsClientEntry = { ws, user, isAlive: true };
+          wsClients.add(entry);
+
+          ws.on('pong', () => {
+            entry.isAlive = true;
+          });
+
+          ws.on('close', () => {
+            wsClients.delete(entry);
+          });
+
+          ws.on('error', () => {
+            wsClients.delete(entry);
+          });
+
+          try {
+            const db = ensureDb();
+            ws.send(
+              JSON.stringify({
+                type: 'db:sync',
+                actorId: undefined,
+                ...buildSanitizedDbForUser(db, user),
+              })
+            );
+          } catch {
+            // ignore
+          }
+        });
+      })
+      .catch(() => {
+        try {
+          socket.write('HTTP/1.1 500 Internal Server Error\r\n\r\n');
+          socket.destroy();
+        } catch {
+          // ignore
+        }
+      });
+  });
+
+  const heartbeat = setInterval(() => {
+    for (const entry of Array.from(wsClients)) {
+      if (!entry.isAlive) {
+        try {
+          entry.ws.terminate();
+        } catch {
+          // ignore
+        }
+        wsClients.delete(entry);
+        continue;
+      }
+      entry.isAlive = false;
+      try {
+        entry.ws.ping();
+      } catch {
+        wsClients.delete(entry);
+      }
+    }
+  }, 25000);
+
+  heartbeat.unref?.();
+
+  server.on('close', () => {
+    clearInterval(heartbeat);
+    wss.close();
+  });
+
+  wss.on('close', () => {
+    clearInterval(heartbeat);
+  });
+
+  return wss;
 }
 
 export function createApiApp(): express.Express {
@@ -647,10 +967,15 @@ export function createApiApp(): express.Express {
   const app = express();
   app.use(express.json({ limit: '10mb' }));
 
-  // Hydrate optional KV/Redis storage once on cold start for API requests
-  app.use('/api', async (_req, _res, next) => {
+  // Hydrate optional KV/Redis storage and check revision freshness for API requests
+  app.use('/api', async (req, _res, next) => {
     try {
-      await hydrateStorageIfNeeded();
+      const mustForce =
+        req.method !== 'GET' ||
+        req.path === '/db' ||
+        req.path === '/db/revision' ||
+        req.path === '/public/standings';
+      await hydrateStorageIfNeeded(mustForce);
       next();
     } catch (err) {
       next(err);
@@ -660,7 +985,7 @@ export function createApiApp(): express.Express {
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true,
-      storage: getKvConfig() ? 'kv_rest' : process.env.VERCEL === '1' ? 'tmp' : 'local_disk',
+      storage: getStorageMode(),
     });
   });
 
@@ -795,6 +1120,7 @@ export function createApiApp(): express.Express {
     const db = ensureDb();
     const createdCount = syncLembagaAccountsFromMadrasahs(db);
     await flushKvWrites();
+    if (createdCount > 0) broadcastUsersSync(req.user.id);
     const users = ensureUsers().map(sanitizeUser);
     res.json({ createdCount, users });
   });
@@ -806,6 +1132,7 @@ export function createApiApp(): express.Express {
     }
     const createdCount = syncBranchAccountsFromBranches();
     await flushKvWrites();
+    if (createdCount > 0) broadcastUsersSync(req.user.id);
     const users = ensureUsers().map(sanitizeUser);
     res.json({ createdCount, users });
   });
@@ -890,6 +1217,7 @@ export function createApiApp(): express.Express {
     };
     saveUsers([...users, created]);
     await flushKvWrites();
+    broadcastUsersSync(req.user.id);
     res.status(201).json({ user: sanitizeUser(created) });
   });
 
@@ -970,6 +1298,7 @@ export function createApiApp(): express.Express {
     };
     saveUsers(users);
     await flushKvWrites();
+    broadcastUsersSync(req.user.id);
     res.json({ user: sanitizeUser(users[idx]) });
   });
 
@@ -991,10 +1320,20 @@ export function createApiApp(): express.Express {
     }
     saveUsers(users.filter((u) => u.id !== targetId));
     await flushKvWrites();
+    broadcastUsersSync(req.user.id);
     res.json({ ok: true });
   });
 
   // ===================== COMPETITION DATA ENDPOINTS =====================
+  app.get('/api/db/revision', requireAuth, (_req: AuthenticatedRequest, res) => {
+    const db = ensureDb();
+    res.json({
+      revision: db.revision ?? 1,
+      updatedAt: db.updatedAt ?? '',
+      storageMode: getStorageMode(),
+    });
+  });
+
   app.get('/api/db', requireAuth, (req: AuthenticatedRequest, res) => {
     const db = ensureDb();
     res.json(buildSanitizedDbForUser(db, req.user!));
@@ -1010,8 +1349,7 @@ export function createApiApp(): express.Express {
       res.status(400).json({ error: 'Format data Porseni tidak valid.' });
       return;
     }
-    saveDb(body);
-    await flushKvWrites();
+    await commitDbUpdate(body, req.user, 'Pembaruan penuh database');
     res.json(buildSanitizedDbForUser(body, req.user));
   });
 
@@ -1028,9 +1366,9 @@ export function createApiApp(): express.Express {
     const db = ensureDb();
     const created: Madrasah = { ...body, id: `mi-${Date.now()}` };
     db.madrasahs.push(created);
-    saveDb(db);
-    syncLembagaAccountsFromMadrasahs(db);
-    await flushKvWrites();
+    const newAccounts = syncLembagaAccountsFromMadrasahs(db);
+    await commitDbUpdate(db, req.user, `Menambah lembaga ${created.name}`);
+    if (newAccounts > 0) broadcastUsersSync(req.user.id);
     res.status(201).json(buildSanitizedDbForUser(db, req.user));
   });
 
@@ -1053,9 +1391,9 @@ export function createApiApp(): express.Express {
     db.madrasahs[idx] = isOwnLembaga
       ? { ...current, ...patch, id: targetId, nsm: current.nsm, npsn: current.npsn }
       : { ...current, ...patch, id: targetId };
-    saveDb(db);
-    syncLembagaAccountsFromMadrasahs(db);
-    await flushKvWrites();
+    const newAccounts = syncLembagaAccountsFromMadrasahs(db);
+    await commitDbUpdate(db, req.user, `Memperbarui profil ${db.madrasahs[idx].name}`);
+    if (newAccounts > 0) broadcastUsersSync(req.user!.id);
     res.json(buildSanitizedDbForUser(db, req.user!));
   });
 
@@ -1189,8 +1527,7 @@ export function createApiApp(): express.Express {
     }
 
     db.participants.push(...createdList);
-    saveDb(db);
-    await flushKvWrites();
+    await commitDbUpdate(db, req.user, `Pendaftaran ${createdList.length} peserta baru`);
     res.status(201).json(buildSanitizedDbForUser(db, req.user!));
   });
 
@@ -1226,8 +1563,7 @@ export function createApiApp(): express.Express {
         madrasahId: existing.madrasahId,
       };
     }
-    saveDb(db);
-    await flushKvWrites();
+    await commitDbUpdate(db, req.user, `Memperbarui data peserta ${existing.fullName}`);
     res.json(buildSanitizedDbForUser(db, req.user!));
   });
 
@@ -1315,8 +1651,7 @@ export function createApiApp(): express.Express {
       }
     }
 
-    saveDb(db);
-    await flushKvWrites();
+    await commitDbUpdate(db, req.user, 'Menghapus daftar peserta');
     res.json(buildSanitizedDbForUser(db, req.user!));
   });
 
@@ -1369,8 +1704,7 @@ export function createApiApp(): express.Express {
         }
       }
     }
-    saveDb(db);
-    await flushKvWrites();
+    await commitDbUpdate(db, req.user, `Menghapus peserta ${existing.fullName}`);
     res.json(buildSanitizedDbForUser(db, req.user!));
   });
 
@@ -1403,8 +1737,7 @@ export function createApiApp(): express.Express {
         };
       });
     }
-    saveDb(db);
-    await flushKvWrites();
+    await commitDbUpdate(db, req.user, `Mengundi nomor TM ${branchId}`);
     res.json(buildSanitizedDbForUser(db, req.user!));
   });
 
@@ -1435,8 +1768,7 @@ export function createApiApp(): express.Express {
         }
       }
     }
-    saveDb(db);
-    await flushKvWrites();
+    await commitDbUpdate(db, req.user, `Menyimpan nilai lomba ${branchId}`);
     res.json(buildSanitizedDbForUser(db, req.user!));
   });
 
@@ -1466,8 +1798,7 @@ export function createApiApp(): express.Express {
       category,
     }));
     db.matches = [...others, ...sanitizedMatches];
-    saveDb(db);
-    await flushKvWrites();
+    await commitDbUpdate(db, req.user, `Menyimpan skor pertandingan ${branchId}`);
     res.json(buildSanitizedDbForUser(db, req.user!));
   });
 
@@ -1506,8 +1837,7 @@ export function createApiApp(): express.Express {
 
     if (reset) {
       delete db.championships[key];
-      saveDb(db);
-      await flushKvWrites();
+      await commitDbUpdate(db, req.user, `Mereset kejuaraan ${branchId}`);
       res.json(buildSanitizedDbForUser(db, req.user!));
       return;
     }
@@ -1609,8 +1939,7 @@ export function createApiApp(): express.Express {
       };
     }
 
-    saveDb(db);
-    await flushKvWrites();
+    await commitDbUpdate(db, req.user, `Menyimpan kejuaraan ${branchId}`);
     res.json(buildSanitizedDbForUser(db, req.user!));
   });
 
@@ -1623,8 +1952,7 @@ export function createApiApp(): express.Express {
     const db = ensureDb();
     const key = `${meta.branchId}:${meta.category}`;
     db.beritaAcara[key] = { ...meta, key };
-    saveDb(db);
-    await flushKvWrites();
+    await commitDbUpdate(db, req.user, `Memperbarui Berita Acara ${meta.branchId}`);
     res.json(buildSanitizedDbForUser(db, req.user!));
   });
 
@@ -1636,8 +1964,7 @@ export function createApiApp(): express.Express {
     const skConfig = req.body as SKConfig;
     const db = ensureDb();
     db.skConfig = { ...db.skConfig, ...skConfig };
-    saveDb(db);
-    await flushKvWrites();
+    await commitDbUpdate(db, req.user, 'Memperbarui konfigurasi SK Hasil');
     res.json(buildSanitizedDbForUser(db, req.user!));
   });
 
@@ -1649,8 +1976,7 @@ export function createApiApp(): express.Express {
     const certSettings = req.body as CertificateSettings;
     const db = ensureDb();
     db.certSettings = certSettings;
-    saveDb(db);
-    await flushKvWrites();
+    await commitDbUpdate(db, req.user, 'Memperbarui template E-Sertifikat');
     res.json(buildSanitizedDbForUser(db, req.user!));
   });
 
@@ -1670,8 +1996,7 @@ export function createApiApp(): express.Express {
       ...(db.cardSettings ?? {}),
       ...body,
     };
-    saveDb(db);
-    await flushKvWrites();
+    await commitDbUpdate(db, req.user, 'Memperbarui template Kartu Peserta');
     res.json(buildSanitizedDbForUser(db, req.user!));
   });
 
@@ -1763,8 +2088,7 @@ export function createApiApp(): express.Express {
       };
     });
 
-    saveDb(db);
-    await flushKvWrites();
+    await commitDbUpdate(db, req.user, `Memperbarui nomor peserta TM ${branch.shortName}`);
     res.json(buildSanitizedDbForUser(db, req.user!));
   });
 
@@ -1793,8 +2117,7 @@ export function createApiApp(): express.Express {
     }
     const db = ensureDb();
     db.scheduleItems = normalized;
-    saveDb(db);
-    await flushKvWrites();
+    await commitDbUpdate(db, req.user, 'Memperbarui tahapan jadwal');
     res.json(buildSanitizedDbForUser(db, req.user!));
   });
 
@@ -1814,8 +2137,7 @@ export function createApiApp(): express.Express {
     const db = ensureDb();
     if (reset) {
       db.branchSchedules = {};
-      saveDb(db);
-      await flushKvWrites();
+      await commitDbUpdate(db, req.user, 'Mereset jadwal perlombaan');
       res.json(buildSanitizedDbForUser(db, req.user!));
       return;
     }
@@ -1854,8 +2176,7 @@ export function createApiApp(): express.Express {
     }
 
     db.branchSchedules = normalized;
-    saveDb(db);
-    await flushKvWrites();
+    await commitDbUpdate(db, req.user, 'Memperbarui jadwal cabang lomba');
     res.json(buildSanitizedDbForUser(db, req.user!));
   });
 
@@ -1865,10 +2186,10 @@ export function createApiApp(): express.Express {
       return;
     }
     const initial = createInitialSeedDatabase();
-    saveDb(initial);
     syncLembagaAccountsFromMadrasahs(initial);
     syncBranchAccountsFromBranches();
-    await flushKvWrites();
+    await commitDbUpdate(initial, req.user, 'Mereset data contoh Porseni');
+    broadcastUsersSync(req.user.id);
     res.json(buildSanitizedDbForUser(initial, req.user!));
   });
 

@@ -24,6 +24,7 @@ interface UsersViewProps {
   token: string;
   currentUser: UserAccount;
   madrasahs: Madrasah[];
+  syncVersion?: number;
 }
 
 const ASSIGNABLE_ROLES: UserRole[] = [
@@ -35,7 +36,12 @@ const ASSIGNABLE_ROLES: UserRole[] = [
   'admin',
 ];
 
-export default function UsersView({ token, currentUser, madrasahs }: UsersViewProps) {
+export default function UsersView({
+  token,
+  currentUser,
+  madrasahs,
+  syncVersion = 0,
+}: UsersViewProps) {
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
@@ -81,8 +87,8 @@ export default function UsersView({ token, currentUser, madrasahs }: UsersViewPr
   }
 
   useEffect(() => {
-    loadUsers();
-  }, [token]);
+    void loadUsers();
+  }, [token, syncVersion]);
 
   const pendingCount = users.filter((u) => u.status === 'pending').length;
 

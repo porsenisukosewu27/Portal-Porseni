@@ -352,6 +352,14 @@ export default function ParticipantCardsView({
       });
   }, [db.participants, tmBranch, tmCategory]);
 
+  const tmParticipantsSignature = useMemo(
+    () =>
+      tmParticipants
+        .map((p) => `${p.id}:${p.drawNumber ?? ''}:${p.bibNumber ?? ''}`)
+        .join('|'),
+    [tmParticipants]
+  );
+
   useEffect(() => {
     const next: Record<string, { drawStr: string; bibStr: string }> = {};
     for (const p of tmParticipants) {
@@ -361,7 +369,7 @@ export default function ParticipantCardsView({
       };
     }
     setTmDraftMap(next);
-  }, [tmParticipants]);
+  }, [tmBranch?.id, tmCategory, tmParticipantsSignature]);
 
   // Print Filters State
   const [printMiId, setPrintMiId] = useState<string>(lockedMiId ?? 'all');
